@@ -4,6 +4,7 @@ import { useState } from "react";
 import { resolveCaptionWords, wrapCaptionTokens } from "../video-export";
 import { formatTimecode } from "../subtitle-io";
 import type { CaptionItem, CaptionStyle, TrimRange } from "../types";
+import { FilmIcon, PauseIcon, PlayIcon, VolumeIcon, VolumeOffIcon } from "@/app/components/Icons";
 
 interface EditorCanvasProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -265,7 +266,9 @@ export function EditorCanvas({
               textAlign: "center",
             }}
           >
-            <div style={{ fontSize: "2.4rem", marginBottom: "10px" }}>🎬</div>
+            <div style={{ display: "inline-flex", color: "var(--accent-light)", marginBottom: "10px" }}>
+              <FilmIcon size={32} />
+            </div>
             <div style={{ fontWeight: 700, fontSize: "1rem", marginBottom: "6px" }}>
               {isThai ? "ลากไฟล์วิดีโอมาวาง หรือคลิกเพื่อเลือก" : "Drop a video file here or click to open"}
             </div>
@@ -306,9 +309,10 @@ export function EditorCanvas({
             className="studio-btn primary"
             onClick={onTogglePlay}
             disabled={!videoUrl}
-            style={{ minWidth: "74px" }}
+            style={{ minWidth: "78px", justifyContent: "center" }}
           >
-            {playing ? "⏸ Pause" : "▶ Play"}
+            {playing ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
+            <span>{playing ? "Pause" : "Play"}</span>
           </button>
           <button
             type="button"
@@ -350,8 +354,9 @@ export function EditorCanvas({
             className="studio-btn"
             onClick={onToggleMute}
             disabled={!videoUrl}
+            aria-label={muted ? "Unmute" : "Mute"}
           >
-            {muted ? "🔇" : "🔊"}
+            {muted ? <VolumeOffIcon size={14} /> : <VolumeIcon size={14} />}
           </button>
         </div>
       </div>

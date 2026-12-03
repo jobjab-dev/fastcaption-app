@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
 import { createSupabaseBrowserClient } from "@/app/lib/supabase/client";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { MailIcon } from "@/app/components/Icons";
 
 function sanitizeRedirect(raw: string | null): string {
   if (!raw) return "/dashboard";
@@ -207,8 +208,9 @@ function LoginForm() {
         </div>
 
         {emailSent ? (
-          <div className="alert alert-success" style={{ textAlign: "left" }}>
-            ✉️ {t("login.emailSentDesc")}
+          <div className="alert alert-success" style={{ textAlign: "left", display: "flex", alignItems: "flex-start", gap: "10px" }}>
+            <MailIcon size={17} style={{ marginTop: "2px" }} />
+            <span>{t("login.emailSentDesc")}</span>
           </div>
         ) : (
           <form onSubmit={handleEmail} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -245,7 +247,10 @@ function LoginForm() {
                   <span className="spinner" /> {t("login.loading")}
                 </>
               ) : (
-                <>✉️ {t("login.emailSubmit")}</>
+                <>
+                  <MailIcon size={16} />
+                  <span>{t("login.emailSubmit")}</span>
+                </>
               )}
             </button>
           </form>

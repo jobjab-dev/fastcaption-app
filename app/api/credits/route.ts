@@ -9,5 +9,5 @@ export async function GET() {
   }
 
   const credits = await getUserCredits(user.id);
-  return NextResponse.json({ credits });
+  return NextResponse.json({ credits, unlimited: Boolean(user.unlimitedCredits) });
 }

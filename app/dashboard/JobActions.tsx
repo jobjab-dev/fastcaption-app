@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { CaptionsIcon, ClockIcon, FileTextIcon, ScissorsIcon } from "@/app/components/Icons";
 
 interface JobActionsProps {
   jobId: string;
@@ -41,31 +42,31 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
 
   const textGroup = isThai ? "ไฟล์ข้อความ" : "Transcript Files";
   const assGroup = isThai ? "ซับไทเทิล ASS" : "ASS Subtitles";
-  const menuItems: { key: DownloadType; icon: string; label: string; group: string }[] = [
-    { key: "json", icon: "📄", label: "JSON (word timestamps)", group: textGroup },
-    { key: "srt", icon: "📝", label: "SRT (SubRip)", group: textGroup },
-    { key: "txt", icon: "📃", label: "TXT (Plain Text)", group: textGroup },
+  const menuItems: { key: DownloadType; icon: ReactNode; label: string; group: string }[] = [
+    { key: "json", icon: <FileTextIcon size={15} />, label: "JSON (word timestamps)", group: textGroup },
+    { key: "srt", icon: <FileTextIcon size={15} />, label: "SRT (SubRip)", group: textGroup },
+    { key: "txt", icon: <FileTextIcon size={15} />, label: "TXT (Plain Text)", group: textGroup },
     {
       key: "ass-pause-portrait",
-      icon: "📱",
+      icon: <CaptionsIcon size={15} />,
       label: isThai ? "ASS แนวตั้ง (Pause)" : "ASS Portrait (Pause)",
       group: assGroup,
     },
     {
       key: "ass-pause-landscape",
-      icon: "🖥️",
+      icon: <CaptionsIcon size={15} />,
       label: isThai ? "ASS แนวนอน (Pause)" : "ASS Landscape (Pause)",
       group: assGroup,
     },
     {
       key: "ass-word-portrait",
-      icon: "📱",
+      icon: <CaptionsIcon size={15} />,
       label: isThai ? "ASS แนวตั้ง (ทีละคำ)" : "ASS Portrait (Word)",
       group: assGroup,
     },
     {
       key: "ass-word-landscape",
-      icon: "🖥️",
+      icon: <CaptionsIcon size={15} />,
       label: isThai ? "ASS แนวนอน (ทีละคำ)" : "ASS Landscape (Word)",
       group: assGroup,
     },
@@ -131,19 +132,20 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
           height: "36px",
           padding: "0 10px",
           borderRadius: "8px",
-          border: "1px solid rgba(249,115,22,0.35)",
-          background: "rgba(249,115,22,0.1)",
+          border: "1px solid rgba(234,88,12,0.35)",
+          background: "var(--accent-subtle)",
           color: "var(--accent-light)",
           fontSize: "0.78rem",
           fontWeight: 600,
           display: "inline-flex",
           alignItems: "center",
-          gap: "4px",
+          gap: "5px",
           textDecoration: "none",
           whiteSpace: "nowrap",
         }}
       >
-        ✂️ {isThai ? "ตัดต่อ" : "Edit"}
+        <ScissorsIcon size={13} />
+        <span>{isThai ? "ตัดต่อ" : "Edit"}</span>
       </Link>
 
       <button
@@ -179,7 +181,7 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
             background: "var(--surface)",
             border: "1px solid var(--border)",
             borderRadius: "12px",
-            boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
+            boxShadow: "var(--shadow)",
             zIndex: 50,
             overflow: "hidden",
             animation: "fadeIn 0.15s ease",
@@ -191,11 +193,9 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
               <div
                 style={{
                   padding: "8px 14px 4px",
-                  fontSize: "0.7rem",
+                  fontSize: "0.74rem",
                   fontWeight: 600,
                   color: "var(--text-muted)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.5px",
                 }}
               >
                 {groupName}
@@ -224,8 +224,8 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
                   onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
                   onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                 >
-                  <span style={{ fontSize: "1rem", width: "20px", textAlign: "center" }}>
-                    {downloading === item.key ? "⏳" : item.icon}
+                  <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "18px", color: "var(--text-secondary)" }}>
+                    {downloading === item.key ? <ClockIcon size={15} /> : item.icon}
                   </span>
                   {item.label}
                 </button>

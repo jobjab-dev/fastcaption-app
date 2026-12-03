@@ -84,12 +84,12 @@ export async function runTranscription(
       lastError = fallbackError;
       const retryDelay = getRateLimitDelay(fallbackError);
       if (retryDelay && attempt < MAX_RETRIES) {
-        console.warn(`[replicate] ⚠️ Rate limited (429), waiting ${retryDelay}s before retry ${attempt + 1}/${MAX_RETRIES}...`);
+        console.warn(`[replicate] Rate limited (429), waiting ${retryDelay}s before retry ${attempt + 1}/${MAX_RETRIES}...`);
         await sleep(retryDelay * 1000);
       } else if (attempt >= MAX_RETRIES) {
-        console.error(`[replicate] ❌ Failed after ${MAX_RETRIES} attempts:`, fallbackError);
+        console.error(`[replicate] Failed after ${MAX_RETRIES} attempts:`, fallbackError);
       } else {
-        console.error("[replicate] ❌ Model failed (non-retryable):", fallbackError);
+        console.error("[replicate] Model failed (non-retryable):", fallbackError);
         break;
       }
     }
@@ -146,7 +146,7 @@ async function runWithFallbackModel(
     // GPU timeout: max(60s, durationHint * 3) — ป้องกัน GPU ค้างแล้วเสียเงิน
     const durationEst = options.durationHint || 300;
     const gpuTimeoutSec = Math.max(60, durationEst * 3);
-    console.log(`[replicate-fallback] ⏱ GPU timeout: ${gpuTimeoutSec}s (audio ~${durationEst}s)`);
+    console.log(`[replicate-fallback] GPU timeout: ${gpuTimeoutSec}s (audio ~${durationEst}s)`);
 
     try {
       const output = await replicate.run(
@@ -158,9 +158,9 @@ async function runWithFallbackModel(
         (prediction) => {
           const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
 
-          // เช็ค Client disconnect — ถ้า Python script หลุด/timeout ให้ cancel ทันที
+          // Cancel prediction on client abort
           if (options.abortSignal?.aborted) {
-            console.error(`[replicate-fallback] ❌ Client disconnected! Canceling prediction...`);
+            console.error(`[replicate-fallback] Client disconnected. Canceling prediction...`);
             if (prediction.id) {
               replicate.predictions.cancel(prediction.id).catch(() => {});
             }
@@ -170,12 +170,12 @@ async function runWithFallbackModel(
           if (prediction.status !== lastStatus) {
             lastStatus = prediction.status;
             const gpuTime = prediction.metrics?.predict_time ? ` (GPU: ${prediction.metrics.predict_time.toFixed(1)}s)` : "";
-            console.log(`[replicate-fallback] ⏱ ${elapsed}s — Status: ${prediction.status}${gpuTime}`);
+            console.log(`[replicate-fallback] ${elapsed}s — Status: ${prediction.status}${gpuTime}`);
           }
           // Check wall-clock timeout during processing (metrics.predict_time is only populated after completion)
           const elapsedSec = (Date.now() - startTime) / 1000;
           if (elapsedSec > gpuTimeoutSec) {
-            console.error(`[replicate-fallback] ❌ Prediction timeout! ${elapsedSec.toFixed(1)}s > ${gpuTimeoutSec}s limit`);
+            console.error(`[replicate-fallback] Prediction timeout: ${elapsedSec.toFixed(1)}s > ${gpuTimeoutSec}s limit`);
             if (prediction.id) {
               replicate.predictions.cancel(prediction.id).catch(() => {});
             }
@@ -187,7 +187,7 @@ async function runWithFallbackModel(
               const lines = newLogs.split("\n").slice(-2);
               for (const line of lines) {
                 if (line.trim()) {
-                  console.log(`[replicate-fallback] 📋 ${line.trim()}`);
+                  console.log(`[replicate-fallback] ${line.trim()}`);
                 }
               }
             }
@@ -197,7 +197,7 @@ async function runWithFallbackModel(
       ) as Record<string, unknown>;
 
       const runTime = (Date.now() - startTime) / 1000;
-      console.log(`[replicate-fallback] ✅ Completed in ${runTime.toFixed(1)}s (batch_size=${batchSize})`);
+      console.log(`[replicate-fallback] Completed in ${runTime.toFixed(1)}s (batch_size=${batchSize})`);
       console.log(`[replicate-fallback] Raw output type: ${typeof output}, keys: ${Object.keys(output)}`);
 
       // Transform output to our internal format
@@ -216,7 +216,7 @@ async function runWithFallbackModel(
       const isOOM = errMsg.includes("CUDA out of memory") || errMsg.includes("OOM");
 
       if (isOOM && batchSize !== batchSizes[batchSizes.length - 1]) {
-        console.warn(`[replicate-fallback] ⚠️ OOM with batch_size=${batchSize}, retrying with smaller batch...`);
+        console.warn(`[replicate-fallback] OOM with batch_size=${batchSize}, retrying with smaller batch...`);
         continue;
       }
       // Not OOM or last attempt — throw
@@ -314,7 +314,7 @@ export async function runAlignment(
       }
     }
 
-    console.log(`[align] ✅ Applied ${totalFixed} text fixes across ${segments.length} segments`);
+    console.log(`[align] Applied ${totalFixed} text fixes across ${segments.length} segments`);
 
     // Return with corrected text but original timestamps
     const lang = (options.language || "").toLowerCase();
@@ -648,7 +648,7 @@ export async function generateAss(
       marginV: options.marginV,
     });
 
-    console.log(`[ass] ✅ Generated ${captionCount} captions`);
+    console.log(`[ass] Generated ${captionCount} captions`);
 
     return { success: true, content, captions: captionCount };
   } catch (error) {

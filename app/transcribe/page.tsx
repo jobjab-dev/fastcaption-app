@@ -6,6 +6,16 @@ import { needsConversion, convertToMp3, formatFileSize, type ConvertProgress } f
 import { convertMathInText } from "@/app/lib/latex-to-unicode";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { createSupabaseBrowserClient } from "@/app/lib/supabase/client";
+import {
+  CaptionsIcon,
+  CheckIcon,
+  FileTextIcon,
+  FilmIcon,
+  FolderIcon,
+  ScissorsIcon,
+  UploadIcon,
+  XIcon,
+} from "@/app/components/Icons";
 
 const LANGUAGES = [
   { code: "th", name: "ไทย" },
@@ -136,7 +146,7 @@ export default function TranscribePage() {
       try {
         uploadFile = await convertToMp3(file, (p) => {
           setConvertProgress(p);
-          setMessage(`🎬 ${p.message}`);
+          setMessage(p.message);
         });
       } catch {
         setStatus("failed");
@@ -495,8 +505,8 @@ export default function TranscribePage() {
         </div>
 
         {workMode === "align" && (
-          <div className="alert alert-info" style={{ marginBottom: "16px", padding: "12px 16px", borderRadius: "8px", background: "rgba(249, 115, 22, 0.15)", border: "1px solid rgba(249, 115, 22, 0.3)", fontSize: "0.9rem" }}>
-            ✅ <strong>Align mode:</strong> {t("tx.alignInfo")}
+          <div className="alert alert-info" style={{ marginBottom: "16px", fontSize: "0.9rem" }}>
+            <strong>Align mode:</strong> {t("tx.alignInfo")}
           </div>
         )}
 
@@ -526,10 +536,11 @@ export default function TranscribePage() {
           />
           {file ? (
             <>
-              <span className="icon">📁</span>
+              <span className="icon"><FolderIcon size={32} /></span>
               <div className="title">{file.name}</div>
               <div className="subtitle">{formatSize(file.size)} — {t("tx.changeFile")}</div>
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); setFile(null); setMessage(""); setStatus("idle"); }}
                 style={{
                   position: "absolute",
@@ -545,19 +556,16 @@ export default function TranscribePage() {
                   justifyContent: "center",
                   cursor: "pointer",
                   color: "var(--text-secondary)",
-                  fontSize: "1rem",
-                  transition: "all 0.2s",
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(239,68,68,0.3)"; e.currentTarget.style.color = "#f87171"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "var(--surface-2)"; e.currentTarget.style.color = "var(--text-secondary)"; }}
                 title={t("tx.cancelFile")}
+                aria-label={t("tx.cancelFile")}
               >
-                ✕
+                <XIcon size={15} />
               </button>
             </>
           ) : (
             <>
-              <span className="icon">📤</span>
+              <span className="icon"><UploadIcon size={32} /></span>
               <div className="title">{t("tx.dropzone")}</div>
               <div className="subtitle">{t("tx.dropzoneHint")}</div>
             </>
@@ -614,9 +622,7 @@ export default function TranscribePage() {
                 }}
                 style={{ accentColor: "var(--accent)", width: "16px", height: "16px" }}
               />
-              <span>
-                🔢 {t("tx.convertMath")}
-              </span>
+              <span>{t("tx.convertMath")}</span>
             </label>
           </div>
         )}
@@ -717,7 +723,7 @@ export default function TranscribePage() {
                 width: `${convertProgress.progress}%`,
                 height: "100%",
                 borderRadius: "3px",
-                background: "linear-gradient(90deg, var(--accent), var(--accent-light))",
+                background: "var(--accent)",
                 transition: "width 0.3s ease",
               }} />
             </div>
@@ -740,17 +746,21 @@ export default function TranscribePage() {
             marginTop: "16px",
             padding: "20px",
             borderRadius: "12px",
-            background: "linear-gradient(135deg, rgba(249, 115, 22, 0.08), rgba(251, 146, 60, 0.08))",
-            border: "1px solid rgba(249, 115, 22, 0.2)",
+            background: "var(--surface-2)",
+            border: "1px solid rgba(234, 88, 12, 0.3)",
           }}>
             <div style={{ fontSize: "0.95rem", fontWeight: 600, marginBottom: "12px", color: "var(--text-primary)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <span>{t("tx.downloadResults")}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                <CheckIcon size={16} style={{ color: "var(--success)" }} />
+                {t("tx.downloadResults")}
+              </span>
               <Link
                 href={`/editor?jobId=${encodeURIComponent(result.jobId)}`}
                 className="btn btn-primary"
                 style={{ padding: "6px 14px", fontSize: "0.82rem" }}
               >
-                ✂️ {t("dash.openEditor")}
+                <ScissorsIcon size={14} />
+                <span>{t("dash.openEditor")}</span>
               </Link>
             </div>
             <div style={{
@@ -758,23 +768,23 @@ export default function TranscribePage() {
               gridTemplateColumns: "1fr 1fr 1fr",
               gap: "8px",
             }}>
-              <button className="btn btn-secondary" onClick={handleDownloadJson}
-                style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "12px 8px", gap: "4px" }}>
-                <span style={{ fontSize: "1.3rem" }}>📋</span>
+              <button type="button" className="btn btn-secondary" onClick={handleDownloadJson}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "12px 8px", gap: "6px" }}>
+                <FileTextIcon size={18} style={{ color: "var(--accent-light)" }} />
                 <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>JSON</span>
-                <span style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>{t("tx.jsonDesc")}</span>
+                <span style={{ fontSize: "0.74rem", color: "var(--text-secondary)" }}>{t("tx.jsonDesc")}</span>
               </button>
-              <button className="btn btn-secondary" onClick={handleDownloadSrt}
-                style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "12px 8px", gap: "4px" }}>
-                <span style={{ fontSize: "1.3rem" }}>🎬</span>
+              <button type="button" className="btn btn-secondary" onClick={handleDownloadSrt}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "12px 8px", gap: "6px" }}>
+                <CaptionsIcon size={18} style={{ color: "var(--accent-light)" }} />
                 <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>SRT</span>
-                <span style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>{t("tx.srtDesc")}</span>
+                <span style={{ fontSize: "0.74rem", color: "var(--text-secondary)" }}>{t("tx.srtDesc")}</span>
               </button>
-              <button className="btn btn-secondary" onClick={handleDownloadTxt}
-                style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "12px 8px", gap: "4px" }}>
-                <span style={{ fontSize: "1.3rem" }}>📝</span>
+              <button type="button" className="btn btn-secondary" onClick={handleDownloadTxt}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "12px 8px", gap: "6px" }}>
+                <FileTextIcon size={18} style={{ color: "var(--accent-light)" }} />
                 <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>TXT</span>
-                <span style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>{t("tx.txtDesc")}</span>
+                <span style={{ fontSize: "0.74rem", color: "var(--text-secondary)" }}>{t("tx.txtDesc")}</span>
               </button>
             </div>
           </div>
@@ -793,18 +803,22 @@ export default function TranscribePage() {
             <label className="form-label">{t("tx.subtitleFormat")}</label>
             <div style={{ display: "flex", gap: "8px" }}>
               <button
+                type="button"
                 className={`btn ${subtitleFormat === "ass" ? "btn-primary" : "btn-secondary"}`}
                 onClick={() => setSubtitleFormat("ass")}
                 style={{ flex: 1 }}
               >
-                🎬 ASS
+                <FilmIcon size={15} />
+                <span>ASS</span>
               </button>
               <button
+                type="button"
                 className={`btn ${subtitleFormat === "srt" ? "btn-primary" : "btn-secondary"}`}
                 onClick={() => setSubtitleFormat("srt")}
                 style={{ flex: 1 }}
               >
-                📝 SRT
+                <CaptionsIcon size={15} />
+                <span>SRT</span>
               </button>
             </div>
             <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: "6px" }}>

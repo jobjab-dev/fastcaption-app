@@ -85,22 +85,22 @@ async function callGeminiWithRetry(
           const waitSec = delayMatch ? Math.min(parseInt(delayMatch[1], 10), 120) : 30;
           
           if (attempt < MAX_RETRIES) {
-            console.warn(`[text-corrector] ⚠️ 429 from ${model}, retry ${attempt + 1}/${MAX_RETRIES} in ${waitSec}s...`);
+            console.warn(`[text-corrector] 429 from ${model}, retry ${attempt + 1}/${MAX_RETRIES} in ${waitSec}s...`);
             await sleep(waitSec * 1000);
             continue;
           }
           // Out of retries for this model — try next model
-          console.warn(`[text-corrector] ⚠️ 429 from ${model}, exhausted retries. Trying next model...`);
+          console.warn(`[text-corrector] 429 from ${model}, exhausted retries. Trying next model...`);
           break;
         }
         // Non-429 error — try next model
-        console.warn(`[text-corrector] ⚠️ ${model} error (${status || 'unknown'}):`, (err as Error).message?.substring(0, 100));
+        console.warn(`[text-corrector] ${model} error (${status || 'unknown'}):`, (err as Error).message?.substring(0, 100));
         break;
       }
     }
   }
 
-  console.warn("[text-corrector] ❌ All models failed");
+  console.warn("[text-corrector] All models failed");
   return null;
 }
 
@@ -170,7 +170,7 @@ export async function correctTranscription(
       return await correctWordLevel(client, data, language, resultJson);
     }
   } catch (error) {
-    console.error("[text-corrector] ❌ Error:", error);
+    console.error("[text-corrector] Error:", error);
     return resultJson; // Always fall back to original
   }
 }
@@ -269,7 +269,7 @@ STRICT RULES:
       console.log(`[text-corrector]   → Rebuilt ${newWords.length} character tokens`);
     }
 
-    console.log(`[text-corrector] ✅ Segment [${segIdx}]: "${originalText.substring(0, 60)}..." → "${cleanCorrected.substring(0, 60)}..."`);
+    console.log(`[text-corrector] Segment [${segIdx}]: "${originalText.substring(0, 60)}..." -> "${cleanCorrected.substring(0, 60)}..."`);
     totalApplied++;
 
     // Rate limit between segments
@@ -281,7 +281,7 @@ STRICT RULES:
     return originalJson;
   }
 
-  console.log(`[text-corrector] ✅ Applied ${totalApplied} segment corrections`);
+  console.log(`[text-corrector] Applied ${totalApplied} segment corrections`);
   return JSON.stringify(data, null, 2);
 }
 
@@ -416,10 +416,10 @@ If no corrections needed, respond: {}`;
   }
 
   if (finalWordCount !== totalWords) {
-    console.error(`[text-corrector] ❌ Word count mismatch! Was ${totalWords}, now ${finalWordCount}. Reverting.`);
+    console.error(`[text-corrector] Word count mismatch! Was ${totalWords}, now ${finalWordCount}. Reverting.`);
     return originalJson;
   }
 
-  console.log(`[text-corrector] ✅ Applied ${appliedCount} word corrections (${totalWords} words preserved)`);
+  console.log(`[text-corrector] Applied ${appliedCount} word corrections (${totalWords} words preserved)`);
   return JSON.stringify(data, null, 2);
 }

@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T15:44:00+07:00",
+  "title": "Design System: FastCaption",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Matte Canvas",
+        "canonical": "#111315",
+        "tonalRamp": ["#0d0f11", "#111315", "#171a1e", "#1f2329", "#272c34"]
+      },
+      "canvas-alt": {
+        "role": "neutral",
+        "displayName": "Recessed Well",
+        "canonical": "#0d0f11"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Panel Surface",
+        "canonical": "#171a1e"
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Raised Control",
+        "canonical": "#1f2329"
+      },
+      "surface-active": {
+        "role": "neutral",
+        "displayName": "Active Hover Surface",
+        "canonical": "#272c34"
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Warm Bone Ink",
+        "canonical": "#f2f1ec"
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Slate Secondary Ink",
+        "canonical": "#b2b6be"
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Technical Ink",
+        "canonical": "#828894"
+      },
+      "accent-vermilion": {
+        "role": "primary",
+        "displayName": "Studio Vermilion",
+        "canonical": "#ea580c",
+        "tonalRamp": ["rgba(234, 88, 12, 0.14)", "#ea580c", "#f26b24", "#f68b50"]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Vermilion Hover",
+        "canonical": "#f26b24"
+      },
+      "accent-light": {
+        "role": "primary",
+        "displayName": "Warm Amber Light",
+        "canonical": "#f68b50"
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Emerald Confirm",
+        "canonical": "#34c77b"
+      },
+      "error": {
+        "role": "semantic",
+        "displayName": "Signal Coral",
+        "canonical": "#f06464"
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Studio Ochre",
+        "canonical": "#e5a93b"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero display headlines on landing and tool pages."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles and section headers."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card headings, workflow steps, and capability items."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Thai and English UI prose, descriptions, and documentation."
+      },
+      "mono": {
+        "displayName": "Mono / Timecode",
+        "purpose": "Subtitle outputs (.ASS, .SRT, .JSON), API keys, timestamps, and numeric figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-shadow",
+        "value": "0 8px 24px rgba(0, 0, 0, 0.36)",
+        "purpose": "Structural separation for primary .card surfaces over matte canvas."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-control",
+        "value": "0.15s ease",
+        "purpose": "Default hover and focus border/background transitions on controls and cards."
+      },
+      {
+        "name": "accordion-expand",
+        "value": "0.3s ease",
+        "purpose": "FAQ accordion height and padding reveal."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce -> 0.01ms",
+        "purpose": "Collapses motion durations for sensitive users."
+      }
+    ],
+    "breakpoints": [
+      { "name": "xs", "value": "600px" },
+      { "name": "sm", "value": "700px" },
+      { "name": "md", "value": "768px" },
+      { "name": "nav", "value": "860px" },
+      { "name": "lg", "value": "960px" },
+      { "name": "container", "value": "1120px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Calibrated vermilion CTA for starting transcription, opening the Studio, or completing checkout.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"/></svg><span>Start Transcribing</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px; border: 1px solid #ea580c; background: #ea580c; color: #ffffff; font-family: Anuphan, sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; } .ds-btn-primary:hover { background: #f26b24; border-color: #f26b24; } .ds-btn-primary:focus-visible { outline: 2px solid #f68b50; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Matte raised-graphite action for secondary navigation and Studio actions.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Open Subtitle Studio</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px; border: 1px solid rgba(242, 241, 236, 0.09); background: #1f2329; color: #f2f1ec; font-family: Anuphan, sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; } .ds-btn-secondary:hover { background: #272c34; border-color: rgba(242, 241, 236, 0.18); } .ds-btn-secondary:focus-visible { outline: 2px solid #f68b50; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input Field",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Recessed dark well input for emails, API key names, and subtitle search.",
+      "html": "<input class=\"ds-input\" type=\"email\" placeholder=\"you@example.com\" />",
+      "css": ".ds-input { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(242, 241, 236, 0.09); background: #0d0f11; color: #f2f1ec; font-family: Anuphan, sans-serif; font-size: 0.94rem; transition: border-color 0.15s ease; } .ds-input::placeholder { color: #828894; } .ds-input:focus { outline: none; border-color: #f68b50; }"
+    },
+    {
+      "name": "Studio Panel Card",
+      "kind": "card",
+      "refersTo": "card-default",
+      "description": "Primary matte panel container with 1px hairline border and structured shadow.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">Thai + English Word Sync</h3><p class=\"ds-card-copy\">Word-level timestamps calibrated for vertical short-form edits.</p></div>",
+      "css": ".ds-card { background: #171a1e; border: 1px solid rgba(242, 241, 236, 0.09); border-radius: 12px; padding: 24px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36); color: #f2f1ec; font-family: Anuphan, sans-serif; } .ds-card-title { margin: 0 0 6px; font-size: 1.05rem; font-weight: 600; color: #f2f1ec; } .ds-card-copy { margin: 0; font-size: 0.9rem; line-height: 1.65; color: #b2b6be; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "description": "Semantic pill indicating transcription job state without emoji decoration.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-badge-done\">Completed</span><span class=\"ds-badge ds-badge-processing\">Processing</span><span class=\"ds-badge ds-badge-failed\">Failed</span></div>",
+      "css": ".ds-badges { display: inline-flex; gap: 8px; font-family: Anuphan, sans-serif; } .ds-badge { font-size: 0.76rem; font-weight: 600; padding: 3px 10px; border-radius: 99px; } .ds-badge-done { background: rgba(52, 199, 123, 0.14); color: #34c77b; } .ds-badge-processing { background: rgba(229, 169, 59, 0.14); color: #e5a93b; } .ds-badge-failed { background: rgba(240, 100, 100, 0.14); color: #f06464; }"
+    },
+    {
+      "name": "Output Format Inspector",
+      "kind": "custom",
+      "description": "Interactive subtitle output inspector switching between .ASS, .SRT, .JSON, and .TXT.",
+      "html": "<div class=\"ds-inspector\"><div class=\"ds-inspector-tabs\"><button class=\"ds-tab ds-tab-active\" type=\"button\">output.ass</button><button class=\"ds-tab\" type=\"button\">output.srt</button><button class=\"ds-tab\" type=\"button\">output.json</button></div><pre class=\"ds-code\">Dialogue: 0,0:00:01.12,0:00:02.45,Default,,0,0,0,,{\\kf32}สวัสดี{\\kf28}ครับ</pre></div>",
+      "css": ".ds-inspector { background: #171a1e; border: 1px solid rgba(242, 241, 236, 0.09); border-radius: 12px; overflow: hidden; } .ds-inspector-tabs { display: flex; gap: 6px; padding: 10px 14px; background: #1f2329; border-bottom: 1px solid rgba(242, 241, 236, 0.09); } .ds-tab { border: 1px solid transparent; background: transparent; color: #b2b6be; padding: 5px 10px; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; cursor: pointer; } .ds-tab:hover { color: #f2f1ec; } .ds-tab-active { background: rgba(234, 88, 12, 0.14); color: #f68b50; border-color: rgba(234, 88, 12, 0.35); } .ds-code { margin: 0; padding: 14px 16px; background: #0d0f11; color: #f2f1ec; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; line-height: 1.6; overflow-x: auto; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Matte Editing Desk",
+    "overview": "FastCaption is designed like a quiet, calibrated color-grading and subtitle workstation rather than a loud AI SaaS landing page. Surfaces sit on neutral matte graphite (#111315, #171a1e, #1f2329) with warm bone ink (#f2f1ec) so captions, video previews, waveforms, and timecodes hold full visual priority without eye strain during late-night edits.",
+    "keyCharacteristics": [
+      "Neutral matte graphite canvas (#111315) with stepped dark surfaces (#171a1e, #1f2329, #272c34)",
+      "Bilingual Anuphan UI type paired with tabular-nums JetBrains Mono timecodes",
+      "Single-stroke 24x24 SVG iconography in app/components/Icons.tsx with zero decorative emojis",
+      "Asymmetric .hero-split workspace and hairline-divided .capability-list instead of 3-card grids"
+    ],
+    "rules": [
+      {
+        "name": "The Accent Rarity Rule",
+        "body": "#ea580c and #f68b50 occupy under 10% of any viewport so the user's eye lands directly on the primary export/transcribe action and active playhead.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Timecode Rule",
+        "body": "Every numeric counter, price, balance, duration, and subtitle timestamp sets font-variant-numeric: tabular-nums.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-Chrome Rule",
+        "body": "Sticky navigation and footer use solid matte #111315 with 1px hairline borders — never backdrop-filter glassmorphism.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do import icons exclusively from app/components/Icons.tsx (strokeWidth 1.75, aria-hidden true).",
+      "Do use neutral graphite steps (--bg, --surface, --surface-2) for hierarchy before adding borders or shadows.",
+      "Do apply font-variant-numeric: tabular-nums and var(--font-mono) to timecodes, durations, credit counts, and prices.",
+      "Do respect @media (prefers-reduced-motion: reduce) across all animations and transitions."
+    ],
+    "donts": [
+      "Don't place Unicode emojis anywhere in JSX, buttons, headings, or app/lib/i18n.ts copy.",
+      "Don't use linear-gradient on display text (background-clip: text), button fills, or card top accent bars.",
+      "Don't add neon radial glows, backdrop-filter blur bars, macOS window dots on code blocks, or ALL-CAPS eyebrow kickers.",
+      "Don't fabricate user counts, star ratings, or unverified customer testimonials."
+    ]
+  }
+}

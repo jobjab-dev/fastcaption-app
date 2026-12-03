@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { SlidersIcon, XIcon } from "@/app/components/Icons";
 
 interface PricingPackage {
   id: string;
@@ -193,8 +194,7 @@ function CryptoSelector({
             left: 0,
             right: 0,
             bottom: 0,
-            background: "rgba(0,0,0,0.6)",
-            backdropFilter: "blur(4px)",
+            background: "rgba(0,0,0,0.72)",
             zIndex: 9999,
             display: "flex",
             alignItems: "center",
@@ -214,14 +214,14 @@ function CryptoSelector({
               background: "var(--bg-card)",
               border: "1px solid var(--border)",
               borderRadius: "16px",
-              boxShadow: "0 24px 64px rgba(0,0,0,0.5)",
+              boxShadow: "var(--shadow)",
               width: "100%",
               maxWidth: "440px",
               maxHeight: "520px",
               display: "flex",
               flexDirection: "column",
               overflow: "hidden",
-              animation: "fadeInScale 0.15s ease-out",
+              animation: "fadeIn 0.15s ease-out",
             }}
           >
             {/* Header */}
@@ -234,17 +234,20 @@ function CryptoSelector({
             }}>
               <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700 }}>Select Cryptocurrency</h3>
               <button
+                type="button"
+                aria-label="Close"
                 onClick={() => { setOpen(false); setSearch(""); }}
                 style={{
                   background: "none",
                   border: "none",
                   color: "var(--text-muted)",
                   cursor: "pointer",
-                  fontSize: "1.2rem",
                   padding: "4px",
-                  lineHeight: 1,
+                  display: "inline-flex",
                 }}
-              >✕</button>
+              >
+                <XIcon size={18} />
+              </button>
             </div>
 
             {/* Search */}
@@ -569,7 +572,9 @@ export default function PricingPage() {
               maxWidth: "420px",
               margin: "0 auto",
             }}>
-              <div style={{ fontSize: "2.5rem", marginBottom: "16px" }}>🔧</div>
+              <div style={{ display: "inline-flex", color: "var(--accent-light)", marginBottom: "14px" }}>
+                <SlidersIcon size={32} />
+              </div>
               <h3 style={{ fontSize: "1.1rem", fontWeight: 700, marginBottom: "8px" }}>
                 {isThai ? "อยู่ระหว่างปรับปรุง" : "Under Maintenance"}
               </h3>
@@ -608,24 +613,21 @@ export default function PricingPage() {
                 <div key={pkg.id} className={`pricing-card ${pkg.popular ? "popular" : ""}`}>
                   {pkg.popular && <div className="popular-badge">{t("price.popular")}</div>}
 
-                  <h3 style={{ fontSize: "1.3rem", fontWeight: 700 }}>{pkg.name}</h3>
-                  {/* 🔥 5x Promo Badge */}
+                  <h3 style={{ fontSize: "1.25rem", fontWeight: 700 }}>{pkg.name}</h3>
                   <div style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: "6px",
-                    background: "linear-gradient(135deg, #ff4d4d, #ff6b35)",
-                    color: "#fff",
-                    padding: "4px 12px",
-                    borderRadius: "20px",
+                    alignSelf: "flex-start",
+                    background: "var(--accent-subtle)",
+                    border: "1px solid rgba(234, 88, 12, 0.3)",
+                    color: "var(--accent-light)",
+                    padding: "3px 10px",
+                    borderRadius: "6px",
                     fontSize: "0.75rem",
-                    fontWeight: 800,
-                    letterSpacing: "0.5px",
-                    marginBottom: "8px",
-                    animation: "promoPulse 2s ease-in-out infinite",
-                    boxShadow: "0 2px 12px rgba(255,77,77,0.3)",
+                    fontWeight: 600,
+                    marginBottom: "6px",
                   }}>
-                    🔥 x5 PROMO
+                    5x Bonus Credits
                   </div>
                   <div className="credits-amount" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
                     <span style={{
@@ -667,8 +669,8 @@ export default function PricingPage() {
                     )}
                   </div>
                   {(activeTab === "crypto" || activeTab === "thai") && (
-                    <div style={{ fontSize: "0.78rem", color: "#22c55e", fontWeight: 600, marginTop: "-4px", marginBottom: "4px" }}>
-                      🏷️ -{pkg.discountLabel}
+                    <div style={{ fontSize: "0.78rem", color: "var(--success)", fontWeight: 600, marginTop: "-4px", marginBottom: "4px" }}>
+                      -{pkg.discountLabel}
                     </div>
                   )}
                   <div className="description">

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { CheckCircleIcon } from "@/app/components/Icons";
 
 interface ApiKey {
   id: string;
@@ -93,7 +94,7 @@ export default function ApiKeysPage() {
               Manage your API keys to access FastCaption services from external apps.
               {" "}
               <Link href="/api-docs" style={{ color: "var(--accent-light)" }}>
-                View API Docs →
+                View API Docs
               </Link>
             </p>
           </div>
@@ -103,8 +104,11 @@ export default function ApiKeysPage() {
         </div>
 
         {newKeySecret && (
-          <div className="card" style={{ marginBottom: "24px", borderColor: "var(--accent)", backgroundColor: "rgba(255, 77, 77, 0.05)" }}>
-            <h3 style={{ color: "var(--accent)", marginBottom: "8px" }}>🎉 API Key Created</h3>
+          <div className="card" style={{ marginBottom: "24px", borderColor: "var(--accent)", backgroundColor: "var(--surface-2)" }}>
+            <h3 style={{ color: "var(--accent-light)", marginBottom: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+              <CheckCircleIcon size={18} />
+              <span>API Key Created</span>
+            </h3>
             <p style={{ color: "var(--text-secondary)", marginBottom: "16px" }}>
               Please copy this key and save it somewhere safe. For security reasons, <strong>you won&apos;t be able to see it again!</strong>
             </p>
@@ -164,10 +168,10 @@ export default function ApiKeysPage() {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr style={{ borderBottom: "1px solid var(--border)", backgroundColor: "var(--bg-card)", textAlign: "left" }}>
-                  <th style={{ padding: "12px 16px", fontWeight: 600 }}>NAME</th>
-                  <th style={{ padding: "12px 16px", fontWeight: 600 }}>KEY</th>
-                  <th style={{ padding: "12px 16px", fontWeight: 600 }}>CREATED</th>
-                  <th style={{ padding: "12px 16px", fontWeight: 600, textAlign: "right" }}>ACTIONS</th>
+                  <th style={{ padding: "12px 16px", fontWeight: 600 }}>Name</th>
+                  <th style={{ padding: "12px 16px", fontWeight: 600 }}>Key</th>
+                  <th style={{ padding: "12px 16px", fontWeight: 600 }}>Created</th>
+                  <th style={{ padding: "12px 16px", fontWeight: 600, textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>

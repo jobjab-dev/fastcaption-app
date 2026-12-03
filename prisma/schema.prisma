@@ -18,8 +18,9 @@ model User {
   name            String?
   email           String    @unique
   image           String?
-  credits         Int       @default(5000)
-  createdAt       DateTime  @default(now())
+  credits          Int       @default(5000)
+  unlimitedCredits Boolean   @default(false)
+  createdAt        DateTime  @default(now())
   jobs            Job[]
   transactions    Transaction[]
   apiKeys         ApiKey[]

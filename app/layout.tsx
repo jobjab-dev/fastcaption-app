@@ -10,7 +10,7 @@ import { safeJsonLd } from "./lib/security";
 import type { Locale } from "./lib/i18n";
 
 export const viewport: Viewport = {
-  themeColor: "#0b0e17",
+  themeColor: "#111315",
 };
 
 export const metadata: Metadata = {

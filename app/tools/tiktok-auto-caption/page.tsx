@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FAQAccordion, FAQSchema } from "../../components/FAQAccordion";
+import {
+  BoltIcon,
+  CaptionsIcon,
+  FilmIcon,
+  MicIcon,
+  UploadIcon,
+  VolumeOffIcon,
+} from "../../components/Icons";
 
 export const metadata: Metadata = {
   title: "TikTok Auto Caption Generator — Add Subtitles to TikTok Videos | FastCaption",
@@ -31,17 +39,15 @@ export default function TikTokAutoCaptionPage() {
 
       <section className="tool-hero">
         <div className="container">
-          <div className="section-label">📱 TikTok Creators</div>
           <h1 className="tool-hero-title">
-            TikTok <span className="hero-gradient">Auto Caption</span> Generator
+            TikTok <span style={{ color: "var(--accent-light)" }}>Auto Caption</span> Generator
           </h1>
           <p className="section-subtitle" style={{ margin: "0 auto 32px", textAlign: "center" }}>
-            Generate viral-ready TikTok captions with word-by-word highlighting in seconds.
-            Powered by AI — no manual typing needed. <strong>Free to start, ถูกที่สุด!</strong>
+            Generate TikTok captions with word-by-word highlighting in seconds, ready for CapCut or direct Studio export. <strong>Start free with 5,000 credits.</strong>
           </p>
           <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>
             <Link href="/transcribe" className="btn btn-primary btn-xl">
-              🚀 Generate TikTok Captions Free
+              Generate TikTok Captions Free
             </Link>
           </div>
         </div>
@@ -52,25 +58,25 @@ export default function TikTokAutoCaptionPage() {
           <div className="section-header">
             <h2 className="section-title">Why TikTok Captions Matter</h2>
             <p className="section-subtitle">
-              Videos with captions get <strong>40% more watch time</strong> and significantly higher engagement.
-              Most viewers watch TikTok with sound off — captions ensure your message gets through.
+              Videos with captions get <strong>40% more watch time</strong> and higher completion rates.
+              Most viewers browse TikTok with sound off—captions make every hook legible immediately.
             </p>
           </div>
           <div className="features-grid">
             <div className="feature-card">
-              <span className="feature-icon">📈</span>
+              <span className="feature-icon"><BoltIcon size={22} /></span>
               <h3 className="feature-title">+40% Watch Time</h3>
-              <p className="feature-desc">Captioned videos keep viewers watching longer, boosting your algorithm ranking and reach.</p>
+              <p className="feature-desc">Captioned videos hold viewer attention longer across mute autoplay feeds.</p>
             </div>
             <div className="feature-card">
-              <span className="feature-icon">🔇</span>
+              <span className="feature-icon"><VolumeOffIcon size={22} /></span>
               <h3 className="feature-title">Sound-Off Viewers</h3>
-              <p className="feature-desc">Over 80% of TikTok users scroll with sound off. Captions make your content accessible to everyone.</p>
+              <p className="feature-desc">Viewers scrolling without audio can follow every phrase cleanly.</p>
             </div>
             <div className="feature-card">
-              <span className="feature-icon">✨</span>
-              <h3 className="feature-title">Viral Word-by-Word Style</h3>
-              <p className="feature-desc">The iconic word highlight effect used by top creators. FastCaption generates this style automatically.</p>
+              <span className="feature-icon"><CaptionsIcon size={22} /></span>
+              <h3 className="feature-title">Word-by-Word ASS Style</h3>
+              <p className="feature-desc">Generates portrait 9:16 ASS active-word highlights automatically.</p>
             </div>
           </div>
         </div>
@@ -84,21 +90,21 @@ export default function TikTokAutoCaptionPage() {
           <div className="steps-grid">
             <div className="step-card">
               <div className="step-num">1</div>
-              <div className="step-icon">📤</div>
+              <div className="step-icon"><UploadIcon size={22} /></div>
               <h3 className="step-title">Upload Your TikTok Video</h3>
-              <p className="step-desc">Drag &amp; drop your video file. Supports all common formats including MP4 and MOV.</p>
+              <p className="step-desc">Drop your video file (MP4, MOV, WebM). Audio extracts automatically in-browser.</p>
             </div>
             <div className="step-card">
               <div className="step-num">2</div>
-              <div className="step-icon">🤖</div>
+              <div className="step-icon"><MicIcon size={22} /></div>
               <h3 className="step-title">AI Generates Captions</h3>
-              <p className="step-desc">WhisperX transcribes with word-level timing. Choose &quot;ASS Portrait&quot; for the TikTok style.</p>
+              <p className="step-desc">WhisperX transcribes with word-level timing. Select ASS Portrait for 9:16 layout.</p>
             </div>
             <div className="step-card">
               <div className="step-num">3</div>
-              <div className="step-icon">🎬</div>
-              <h3 className="step-title">Import &amp; Post</h3>
-              <p className="step-desc">Download the ASS file, import into CapCut or your editor, and post your captioned TikTok.</p>
+              <div className="step-icon"><FilmIcon size={22} /></div>
+              <h3 className="step-title">Export or Edit in Studio</h3>
+              <p className="step-desc">Download the ASS file for CapCut or burn captions directly in Subtitle Studio.</p>
             </div>
           </div>
         </div>
@@ -140,10 +146,10 @@ export default function TikTokAutoCaptionPage() {
         <div className="container">
           <div className="cta-banner">
             <h2 className="section-title">
-              Start Creating <span className="hero-gradient">Viral TikTok Captions</span>
+              Start Creating <span style={{ color: "var(--accent-light)" }}>TikTok Captions</span>
             </h2>
-            <p>5,000 free credits. No credit card. No subscription. ถูกที่สุด!</p>
-            <Link href="/login" className="btn btn-primary btn-xl">🚀 Get Started Free →</Link>
+            <p>5,000 free credits. No credit card. No subscription.</p>
+            <Link href="/login" className="btn btn-primary btn-xl">Get Started Free</Link>
           </div>
         </div>
       </section>

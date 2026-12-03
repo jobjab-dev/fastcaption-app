@@ -17,7 +17,7 @@ export function Footer() {
       style={{
         marginTop: "auto",
         borderTop: "1px solid var(--border)",
-        background: "rgba(11, 14, 23, 0.7)",
+        background: "var(--bg)",
         padding: "24px 20px",
       }}
     >
@@ -34,7 +34,7 @@ export function Footer() {
           color: "var(--text-muted)",
         }}
       >
-        <span>© 2026 FastCaption. {isThai ? "สงวนลิขสิทธิ์" : "All rights reserved."}</span>
+        <span>© 2026 FastCaption</span>
 
         <nav
           aria-label="Footer navigation"

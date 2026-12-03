@@ -12,6 +12,7 @@ import {
   toTxt,
 } from "@/app/editor/subtitle-io";
 import type { CaptionItem } from "@/app/editor/types";
+import { CheckIcon, FolderIcon, MicIcon, ScissorsIcon } from "@/app/components/Icons";
 
 export default function FreeSubtitleExtractorPage() {
   const [dragOver, setDragOver] = useState(false);
@@ -62,9 +63,8 @@ export default function FreeSubtitleExtractorPage() {
     <>
       <section className="tool-hero">
         <div className="container">
-          <div className="section-label">🆓 Free Tool</div>
           <h1 className="tool-hero-title">
-            Free <span className="hero-gradient">Subtitle Extractor &amp; Converter</span>
+            Free <span style={{ color: "var(--accent-light)" }}>Subtitle Extractor &amp; Converter</span>
           </h1>
           <p className="section-subtitle" style={{ margin: "0 auto 32px", textAlign: "center" }}>
             Extract plain text or convert between SRT, VTT, ASS, and Whisper JSON locally in your browser.
@@ -100,7 +100,9 @@ export default function FreeSubtitleExtractorPage() {
                   e.target.value = "";
                 }}
               />
-              <div style={{ fontSize: "3rem", marginBottom: 12 }}>📁</div>
+              <div style={{ display: "inline-flex", color: "var(--accent-light)", marginBottom: 12 }}>
+                <FolderIcon size={34} />
+              </div>
               <div style={{ fontWeight: 700, fontSize: "1.05rem", marginBottom: 4 }}>
                 {fileName ? `Loaded: ${fileName}` : "Drop your subtitle file here (.srt, .vtt, .ass, .json)"}
               </div>
@@ -129,8 +131,9 @@ export default function FreeSubtitleExtractorPage() {
                     borderBottom: "1px solid var(--border)",
                   }}
                 >
-                  <div style={{ fontWeight: 700 }}>
-                    ✅ Extracted {captions.length} subtitle lines
+                  <div style={{ fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 8 }}>
+                    <CheckIcon size={16} style={{ color: "var(--success)" }} />
+                    <span>Extracted {captions.length} subtitle lines</span>
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <button className="btn btn-secondary" onClick={() => downloadOutput(toTxt(captions), "txt")}>
@@ -154,9 +157,9 @@ export default function FreeSubtitleExtractorPage() {
                         alignItems: "center",
                         gap: 12,
                         padding: "8px 12px",
-                        background: "rgba(255,255,255,0.03)",
+                        background: "var(--surface-2)",
                         borderRadius: 8,
-                        borderLeft: "3px solid var(--accent)",
+                        border: "1px solid var(--border)",
                       }}
                     >
                       <span style={{ fontSize: "0.72rem", color: "var(--accent-light)", fontFamily: "monospace", minWidth: 60 }}>
@@ -180,10 +183,12 @@ export default function FreeSubtitleExtractorPage() {
             </p>
             <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 20, flexWrap: "wrap" }}>
               <Link href="/transcribe" className="btn btn-primary btn-lg">
-                🎙️ Transcribe Video / Audio
+                <MicIcon size={16} />
+                <span>Transcribe Video / Audio</span>
               </Link>
               <Link href="/editor" className="btn btn-secondary btn-lg">
-                ✂️ Open Subtitle Studio
+                <ScissorsIcon size={16} />
+                <span>Open Subtitle Studio</span>
               </Link>
             </div>
           </div>

@@ -6,6 +6,17 @@ import { createSupabaseBrowserClient } from "@/app/lib/supabase/client";
 import { useState, useRef, useEffect } from "react";
 import type { User } from "@supabase/supabase-js";
 import { useLocale } from "./LocaleProvider";
+import {
+  ChevronDownIcon,
+  FilmIcon,
+  GlobeIcon,
+  LogOutIcon,
+  MenuIcon,
+  MicIcon,
+  ScissorsIcon,
+  UsersIcon,
+  XIcon,
+} from "./Icons";
 
 const navLinks = [
   { href: "/", key: "nav.home" },
@@ -74,9 +85,8 @@ export function Navbar() {
           justifyContent: "space-between",
           padding: "0 1.25rem",
           height: "56px",
-          background: "rgba(11,14,23,0.85)",
-          backdropFilter: "blur(12px)",
-          borderBottom: "1px solid rgba(255,255,255,0.06)",
+          background: "var(--bg)",
+          borderBottom: "1px solid var(--border)",
           position: "sticky",
           top: 0,
           zIndex: 1000,
@@ -88,13 +98,11 @@ export function Navbar() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "8px",
-            fontWeight: 800,
-            fontSize: "1.2rem",
-            letterSpacing: "-0.5px",
-            background: "linear-gradient(135deg, #f97316, #ea580c)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
+            gap: "9px",
+            fontWeight: 700,
+            fontSize: "1.08rem",
+            letterSpacing: "-0.02em",
+            color: "var(--text-primary)",
             textDecoration: "none",
             flexShrink: 0,
           }}
@@ -105,9 +113,9 @@ export function Navbar() {
             alt=""
             width={24}
             height={24}
-            style={{ borderRadius: "4px", flexShrink: 0 }}
+            style={{ borderRadius: "5px", flexShrink: 0 }}
           />
-          FastCaption
+          <span>FastCaption</span>
         </Link>
 
         <div className="nav-links-desktop">
@@ -118,14 +126,14 @@ export function Navbar() {
                 key={href}
                 href={href}
                 style={{
-                  padding: "0.4rem 0.8rem",
+                  padding: "0.4rem 0.78rem",
                   borderRadius: "8px",
-                  fontSize: "0.85rem",
-                  fontWeight: active ? 600 : 400,
-                  color: active ? "#fff" : "rgba(255,255,255,0.6)",
-                  background: active ? "rgba(249,115,22,0.14)" : "transparent",
+                  fontSize: "0.86rem",
+                  fontWeight: active ? 600 : 500,
+                  color: active ? "var(--nav-text-active)" : "var(--nav-text)",
+                  background: active ? "var(--nav-active-bg)" : "transparent",
                   textDecoration: "none",
-                  transition: "all 0.2s ease",
+                  transition: "color 0.15s ease, background-color 0.15s ease",
                 }}
               >
                 {t(key)}
@@ -136,25 +144,26 @@ export function Navbar() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <button
+            type="button"
             onClick={() => setLocale(locale === "th" ? "en" : "th")}
             title={locale === "th" ? "Switch to English" : "เปลี่ยนเป็นภาษาไทย"}
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "4px",
-              padding: "4px 10px",
+              gap: "6px",
+              padding: "5px 10px",
               borderRadius: "8px",
               border: "1px solid var(--border)",
-              background: "transparent",
+              background: "var(--surface)",
               color: "var(--text-secondary)",
               cursor: "pointer",
               fontSize: "0.78rem",
-              fontWeight: 500,
+              fontWeight: 600,
               fontFamily: "inherit",
-              transition: "all 0.2s",
             }}
           >
-            🌐 {locale === "th" ? "TH" : "EN"}
+            <GlobeIcon size={14} />
+            <span>{locale === "th" ? "TH" : "EN"}</span>
           </button>
 
           <div className="auth-desktop" ref={menuRef}>
@@ -171,18 +180,19 @@ export function Navbar() {
             ) : user ? (
               <>
                 <button
+                  type="button"
                   onClick={() => setMenuOpen(!menuOpen)}
+                  aria-expanded={menuOpen}
                   style={{
                     display: "flex",
                     alignItems: "center",
                     gap: "8px",
-                    padding: "4px 12px 4px 4px",
+                    padding: "4px 10px 4px 4px",
                     borderRadius: "99px",
                     border: "1px solid var(--border)",
-                    background: menuOpen ? "var(--surface-2)" : "transparent",
+                    background: menuOpen ? "var(--surface-2)" : "var(--surface)",
                     color: "var(--text-primary)",
                     cursor: "pointer",
-                    transition: "all 0.2s",
                     fontFamily: "inherit",
                   }}
                 >
@@ -191,17 +201,18 @@ export function Navbar() {
                     <img
                       src={user.user_metadata.avatar_url}
                       alt=""
-                      width={28}
-                      height={28}
+                      width={26}
+                      height={26}
                       style={{ borderRadius: "50%", objectFit: "cover" }}
                     />
                   ) : (
                     <div
                       style={{
-                        width: "28px",
-                        height: "28px",
+                        width: "26px",
+                        height: "26px",
                         borderRadius: "50%",
-                        background: "linear-gradient(135deg, #f97316, #1e3a5f)",
+                        background: "var(--accent)",
+                        color: "#ffffff",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -212,10 +223,10 @@ export function Navbar() {
                       {(user.user_metadata?.full_name || user.email || "U")[0].toUpperCase()}
                     </div>
                   )}
-                  <span style={{ fontSize: "0.85rem", fontWeight: 500 }}>
+                  <span style={{ fontSize: "0.84rem", fontWeight: 500 }}>
                     {(user.user_metadata?.full_name || user.email || "User").split(" ")[0]}
                   </span>
-                  <span style={{ fontSize: "0.6rem", opacity: 0.5 }}>▼</span>
+                  <ChevronDownIcon size={14} style={{ color: "var(--text-muted)" }} />
                 </button>
 
                 {menuOpen && (
@@ -224,35 +235,41 @@ export function Navbar() {
                       position: "absolute",
                       top: "calc(100% + 8px)",
                       right: 0,
-                      width: "220px",
+                      width: "228px",
                       background: "var(--surface)",
                       border: "1px solid var(--border)",
-                      borderRadius: "12px",
-                      boxShadow: "0 8px 32px rgba(0,0,0,0.45)",
+                      borderRadius: "10px",
+                      boxShadow: "var(--shadow)",
                       overflow: "hidden",
                       zIndex: 50,
                     }}
                   >
                     <div
                       style={{
-                        padding: "14px 16px",
+                        padding: "12px 14px",
                         borderBottom: "1px solid var(--border)",
                       }}
                     >
                       <div
                         style={{
-                          fontSize: "0.9rem",
+                          fontSize: "0.88rem",
                           fontWeight: 600,
                           color: "var(--text-primary)",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {user.user_metadata?.full_name || user.email}
                       </div>
                       <div
                         style={{
-                          fontSize: "0.75rem",
+                          fontSize: "0.76rem",
                           color: "var(--text-muted)",
                           marginTop: "2px",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {user.email}
@@ -263,65 +280,81 @@ export function Navbar() {
                       href="/dashboard"
                       onClick={() => setMenuOpen(false)}
                       style={{
-                        display: "block",
-                        padding: "10px 16px",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "10px 14px",
                         fontSize: "0.85rem",
                         color: "var(--text-primary)",
                         textDecoration: "none",
                       }}
                     >
-                      📊 {t("nav.dashboard")}
+                      <FilmIcon size={15} style={{ color: "var(--text-muted)" }} />
+                      <span>{t("nav.dashboard")}</span>
                     </Link>
 
                     <Link
                       href="/editor"
                       onClick={() => setMenuOpen(false)}
                       style={{
-                        display: "block",
-                        padding: "10px 16px",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "10px 14px",
                         fontSize: "0.85rem",
                         color: "var(--text-primary)",
                         textDecoration: "none",
                       }}
                     >
-                      ✂️ {t("nav.editor")}
+                      <ScissorsIcon size={15} style={{ color: "var(--text-muted)" }} />
+                      <span>{t("nav.editor")}</span>
                     </Link>
 
                     <Link
                       href="/transcribe"
                       onClick={() => setMenuOpen(false)}
                       style={{
-                        display: "block",
-                        padding: "10px 16px",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "10px 14px",
                         fontSize: "0.85rem",
                         color: "var(--text-primary)",
                         textDecoration: "none",
                       }}
                     >
-                      🎵 {t("nav.transcribe")}
+                      <MicIcon size={15} style={{ color: "var(--text-muted)" }} />
+                      <span>{t("nav.transcribe")}</span>
                     </Link>
 
                     <Link
                       href="/affiliate"
                       onClick={() => setMenuOpen(false)}
                       style={{
-                        display: "block",
-                        padding: "10px 16px",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "10px 14px",
                         fontSize: "0.85rem",
                         color: "var(--text-primary)",
                         textDecoration: "none",
                       }}
                     >
-                      🤝 {t("nav.affiliate")}
+                      <UsersIcon size={15} style={{ color: "var(--text-muted)" }} />
+                      <span>{t("nav.affiliate")}</span>
                     </Link>
 
                     <div style={{ height: "1px", background: "var(--border)" }} />
 
                     <button
+                      type="button"
                       onClick={handleSignOut}
                       style={{
                         width: "100%",
-                        padding: "10px 16px",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "10px 14px",
                         fontSize: "0.85rem",
                         color: "var(--error)",
                         background: "transparent",
@@ -331,7 +364,8 @@ export function Navbar() {
                         fontFamily: "inherit",
                       }}
                     >
-                      🚪 {t("nav.signOut")}
+                      <LogOutIcon size={15} />
+                      <span>{t("nav.signOut")}</span>
                     </button>
                   </div>
                 )}
@@ -340,12 +374,12 @@ export function Navbar() {
               <Link
                 href="/login"
                 style={{
-                  padding: "0.45rem 1.2rem",
+                  padding: "0.45rem 1.05rem",
                   borderRadius: "8px",
-                  fontSize: "0.9rem",
+                  fontSize: "0.86rem",
                   fontWeight: 600,
-                  background: "linear-gradient(135deg, #f97316, #ea580c)",
-                  color: "#fff",
+                  background: "var(--accent)",
+                  color: "#ffffff",
                   textDecoration: "none",
                 }}
               >
@@ -355,32 +389,21 @@ export function Navbar() {
           </div>
 
           <button
+            type="button"
             className="hamburger-btn"
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
             aria-label="Toggle menu"
+            aria-expanded={mobileNavOpen}
             style={{
               display: "none",
-              background: "none",
+              background: "transparent",
               border: "none",
               cursor: "pointer",
               padding: "6px",
               color: "var(--text-primary)",
             }}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              {mobileNavOpen ? (
-                <>
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                  <line x1="6" y1="18" x2="18" y2="6" />
-                </>
-              ) : (
-                <>
-                  <line x1="3" y1="6" x2="21" y2="6" />
-                  <line x1="3" y1="12" x2="21" y2="12" />
-                  <line x1="3" y1="18" x2="21" y2="18" />
-                </>
-              )}
-            </svg>
+            {mobileNavOpen ? <XIcon size={22} /> : <MenuIcon size={22} />}
           </button>
         </div>
       </nav>
@@ -395,7 +418,6 @@ export function Navbar() {
             right: 0,
             bottom: 0,
             background: "var(--overlay-bg)",
-            backdropFilter: "blur(4px)",
             zIndex: 999,
           }}
           onClick={() => setMobileNavOpen(false)}
@@ -405,7 +427,7 @@ export function Navbar() {
               background: "var(--surface)",
               borderBottom: "1px solid var(--border)",
               padding: "8px 0",
-              animation: "slideDown 0.2s ease-out",
+              animation: "slideDown 0.16s ease-out",
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -418,13 +440,12 @@ export function Navbar() {
                   onClick={() => setMobileNavOpen(false)}
                   style={{
                     display: "block",
-                    padding: "14px 24px",
-                    fontSize: "1rem",
-                    fontWeight: active ? 700 : 500,
+                    padding: "13px 20px",
+                    fontSize: "0.96rem",
+                    fontWeight: active ? 600 : 500,
                     color: active ? "var(--nav-text-active)" : "var(--nav-text)",
                     background: active ? "var(--nav-active-bg)" : "transparent",
                     textDecoration: "none",
-                    transition: "all 0.15s",
                   }}
                 >
                   {t(key)}
@@ -435,29 +456,29 @@ export function Navbar() {
             <div style={{ borderTop: "1px solid var(--border)", padding: "8px 0" }}>
               {user ? (
                 <>
-                  <div style={{ padding: "12px 24px", display: "flex", alignItems: "center", gap: "10px" }}>
+                  <div style={{ padding: "12px 20px", display: "flex", alignItems: "center", gap: "10px" }}>
                     {user.user_metadata?.avatar_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={user.user_metadata.avatar_url}
                         alt=""
-                        width={32}
-                        height={32}
+                        width={30}
+                        height={30}
                         style={{ borderRadius: "50%", objectFit: "cover" }}
                       />
                     ) : (
                       <div
                         style={{
-                          width: "32px",
-                          height: "32px",
+                          width: "30px",
+                          height: "30px",
                           borderRadius: "50%",
-                          background: "linear-gradient(135deg, #f97316, #ea580c)",
+                          background: "var(--accent)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
                           fontSize: "0.8rem",
                           fontWeight: 700,
-                          color: "#fff",
+                          color: "#ffffff",
                         }}
                       >
                         {(user.user_metadata?.full_name || user.email || "U")[0].toUpperCase()}
@@ -467,18 +488,21 @@ export function Navbar() {
                       <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "var(--text-primary)" }}>
                         {user.user_metadata?.full_name || user.email}
                       </div>
-                      <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                      <div style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
                         {user.email}
                       </div>
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={handleSignOut}
                     style={{
-                      display: "block",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
                       width: "100%",
-                      padding: "14px 24px",
-                      fontSize: "0.95rem",
+                      padding: "13px 20px",
+                      fontSize: "0.94rem",
                       color: "var(--error)",
                       background: "transparent",
                       border: "none",
@@ -487,7 +511,8 @@ export function Navbar() {
                       fontFamily: "inherit",
                     }}
                   >
-                    {t("nav.signOut")}
+                    <LogOutIcon size={16} />
+                    <span>{t("nav.signOut")}</span>
                   </button>
                 </>
               ) : (
@@ -496,8 +521,8 @@ export function Navbar() {
                   onClick={() => setMobileNavOpen(false)}
                   style={{
                     display: "block",
-                    padding: "14px 24px",
-                    fontSize: "1rem",
+                    padding: "13px 20px",
+                    fontSize: "0.96rem",
                     fontWeight: 600,
                     color: "var(--accent-light)",
                     textDecoration: "none",

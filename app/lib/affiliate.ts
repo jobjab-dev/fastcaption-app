@@ -147,7 +147,7 @@ export async function createCommission(
           userId: affiliate.id,
           type: "affiliate_commission",
           credits: commissionCredits,
-          description: `🤝 Affiliate commission: +${commissionCredits.toLocaleString()} credits (${Math.round(COMMISSION_RATE * 100)}% of ${purchasedCredits.toLocaleString()})`,
+          description: `Affiliate commission: +${commissionCredits.toLocaleString()} credits (${Math.round(COMMISSION_RATE * 100)}% of ${purchasedCredits.toLocaleString()})`,
           stripeId: `aff_${transactionId}`,
         },
       });

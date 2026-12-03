@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
   const description =
     reason?.trim() ||
-    `🎁 Admin grant: +${credits.toLocaleString()} credits by ${admin.email}`;
+    `Admin grant: +${credits.toLocaleString()} credits by ${admin.email}`;
 
   const result = await addCredits(userId, credits, "admin_grant", description);
 

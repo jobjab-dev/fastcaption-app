@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { CaptionsIcon, FilmIcon, MicIcon } from "@/app/components/Icons";
 
 export const metadata: Metadata = {
   title: "Blog — FastCaption | AI Subtitle & Caption Tips",
@@ -18,7 +19,7 @@ const posts = [
     date: "April 15, 2026",
     readTime: "5 min read",
     readTimeTh: "อ่าน 5 นาที",
-    icon: "🎤",
+    icon: "mic" as const,
     tag: "Tutorial",
     tagTh: "สอนใช้งาน",
   },
@@ -31,7 +32,7 @@ const posts = [
     date: "April 10, 2026",
     readTime: "8 min read",
     readTimeTh: "อ่าน 8 นาที",
-    icon: "🏆",
+    icon: "captions" as const,
     tag: "Comparison",
     tagTh: "เปรียบเทียบ",
   },
@@ -44,11 +45,17 @@ const posts = [
     date: "April 5, 2026",
     readTime: "6 min read",
     readTimeTh: "อ่าน 6 นาที",
-    icon: "📱",
+    icon: "film" as const,
     tag: "Strategy",
     tagTh: "กลยุทธ์",
   },
 ];
+
+function renderPostIcon(kind: "mic" | "captions" | "film") {
+  if (kind === "mic") return <MicIcon size={32} />;
+  if (kind === "captions") return <CaptionsIcon size={32} />;
+  return <FilmIcon size={32} />;
+}
 
 export default async function BlogPage() {
   const cookieStore = await cookies();
@@ -74,7 +81,7 @@ export default async function BlogPage() {
           <div className="blog-grid">
             {posts.map((post) => (
               <Link key={post.slug} href={`/blog/${post.slug}`} className="blog-card">
-                <div className="blog-card-img">{post.icon}</div>
+                <div className="blog-card-img">{renderPostIcon(post.icon)}</div>
                 <div className="blog-card-body">
                   <div className="blog-card-tag">{isThai ? post.tagTh : post.tag}</div>
                   <h2 className="blog-card-title">{isThai ? post.titleTh : post.title}</h2>
@@ -94,18 +101,18 @@ export default async function BlogPage() {
           <div className="cta-banner">
             <h2 className="section-title">
               {isThai ? (
-                <>ลองใช้ FastCaption <span className="hero-gradient">ฟรี</span></>
+                <>ลองใช้ FastCaption <span style={{ color: "var(--accent-light)" }}>ฟรี</span></>
               ) : (
-                <>Try FastCaption <span className="hero-gradient">Free</span></>
+                <>Try FastCaption <span style={{ color: "var(--accent-light)" }}>Free</span></>
               )}
             </h2>
             <p>
               {isThai
-                ? "5,000 เครดิตฟรี ไม่ต้องผูกบัตร เริ่มต้น ฿99!"
-                : "5,000 free credits. No credit card needed. Starting from $2.99!"}
+                ? "5,000 เครดิตฟรี ไม่ต้องผูกบัตร เริ่มต้น ฿99"
+                : "5,000 free credits. No credit card needed. Starting from $2.99."}
             </p>
             <Link href="/login" className="btn btn-primary btn-xl">
-              {isThai ? "🚀 เริ่มใช้ฟรี →" : "🚀 Start Free →"}
+              {isThai ? "เริ่มใช้ฟรี" : "Start Free"}
             </Link>
           </div>
         </div>

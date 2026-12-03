@@ -7,6 +7,7 @@ import {
   type CaptionStyle,
   type HighlightMode,
 } from "../types";
+import { SlidersIcon } from "@/app/components/Icons";
 
 interface StyleInspectorPanelProps {
   style: CaptionStyle;
@@ -40,8 +41,9 @@ export function StyleInspectorPanel({
         gap: "12px",
       }}
     >
-      <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#e2e8f0", borderBottom: "1px solid rgba(255,255,255,0.07)", paddingBottom: "6px" }}>
-        🎨 {isThai ? "สไตล์ซับไทเทิล" : "Subtitle Style"}
+      <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)", borderBottom: "1px solid var(--border)", paddingBottom: "6px" }}>
+        <SlidersIcon size={14} style={{ color: "var(--accent-light)" }} />
+        <span>{isThai ? "สไตล์ซับไทเทิล" : "Subtitle Style"}</span>
       </div>
 
       {/* Presets */}

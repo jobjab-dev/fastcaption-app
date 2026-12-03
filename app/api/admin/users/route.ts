@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
       email: true,
       name: true,
       credits: true,
+      unlimitedCredits: true,
       createdAt: true,
       _count: { select: { jobs: true } },
     },

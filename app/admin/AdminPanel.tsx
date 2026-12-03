@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { AlertIcon, CheckIcon, SearchIcon } from "@/app/components/Icons";
 
 interface UserResult {
   id: string;
   email: string;
   name: string | null;
   credits: number;
+  unlimitedCredits?: boolean;
   createdAt: string;
   _count: { jobs: number };
 }
@@ -111,7 +113,8 @@ export default function AdminPanel() {
       {/* ── Search Section ── */}
       <div className="card" style={{ padding: "28px" }}>
         <h2 style={{ fontSize: "1.1rem", marginBottom: "16px", display: "flex", alignItems: "center", gap: "8px" }}>
-          🔍 ค้นหาผู้ใช้
+          <SearchIcon size={17} style={{ color: "var(--accent-light)" }} />
+          <span>ค้นหาผู้ใช้</span>
         </h2>
         <div style={{ display: "flex", gap: "10px" }}>
           <input
@@ -144,17 +147,20 @@ export default function AdminPanel() {
 
       {/* ── Error ── */}
       {error && (
-        <div className="alert alert-error" style={{ animation: "fadeInUp 0.3s ease" }}>
-          ⚠️ {error}
+        <div className="alert alert-error" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <AlertIcon size={16} />
+          <span>{error}</span>
         </div>
       )}
 
       {/* ── Success Result ── */}
       {result && (
-        <div className="alert alert-success" style={{ animation: "fadeInUp 0.3s ease" }}>
-          <strong>✅ เพิ่มเครดิตสำเร็จ!</strong>
+        <div className="alert alert-success">
+          <strong style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <CheckIcon size={16} /> เพิ่มเครดิตสำเร็จ
+          </strong>
           <div style={{ marginTop: "6px", fontSize: "0.88rem" }}>
-            <strong>{result.user.email}</strong> · 
+            <strong>{result.user.email}</strong> ·{" "}
             {result.user.previousBalance.toLocaleString()} → <strong>{result.user.newBalance.toLocaleString()}</strong> credits
             (+{result.user.creditsAdded.toLocaleString()})
           </div>
@@ -192,11 +198,8 @@ export default function AdminPanel() {
                   cursor: "pointer",
                   transition: "all 0.15s ease",
                   background: selectedUser?.id === user.id
-                    ? "rgba(249, 115, 22, 0.08)"
+                    ? "var(--accent-subtle)"
                     : "transparent",
-                  borderLeft: selectedUser?.id === user.id
-                    ? "3px solid var(--accent)"
-                    : "3px solid transparent",
                 }}
                 onMouseEnter={(e) => {
                   if (selectedUser?.id !== user.id) {
@@ -220,13 +223,12 @@ export default function AdminPanel() {
                   </div>
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <div style={{
-                      fontWeight: 800,
+                      fontWeight: 700,
                       fontSize: "1.05rem",
-                      background: "linear-gradient(135deg, var(--accent-light), var(--accent-2))",
-                      WebkitBackgroundClip: "text",
-                      WebkitTextFillColor: "transparent",
+                      fontVariantNumeric: "tabular-nums",
+                      color: "var(--accent-light)",
                     }}>
-                      {user.credits.toLocaleString()}
+                      {user.unlimitedCredits ? "Unlimited" : user.credits.toLocaleString()}
                     </div>
                     <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
                       {user._count.jobs} jobs · {new Date(user.createdAt).toLocaleDateString("th-TH")}
@@ -245,12 +247,11 @@ export default function AdminPanel() {
           className="card"
           style={{
             padding: "28px",
-            border: "1px solid rgba(249, 115, 22, 0.25)",
-            animation: "fadeInUp 0.3s ease",
+            border: "1px solid rgba(234, 88, 12, 0.3)",
           }}
         >
-          <h2 style={{ fontSize: "1.1rem", marginBottom: "16px", display: "flex", alignItems: "center", gap: "8px" }}>
-            🎁 เพิ่มเครดิตให้
+          <h2 style={{ fontSize: "1.1rem", marginBottom: "16px" }}>
+            เพิ่มเครดิตให้ผู้ใช้
           </h2>
 
           {/* Selected user info */}
@@ -268,11 +269,11 @@ export default function AdminPanel() {
               <div style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>{selectedUser.email}</div>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+              <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
                 ยอดปัจจุบัน
               </div>
-              <div style={{ fontWeight: 800, fontSize: "1.3rem", color: "var(--accent-light)" }}>
-                {selectedUser.credits.toLocaleString()}
+              <div style={{ fontWeight: 700, fontSize: "1.3rem", fontVariantNumeric: "tabular-nums", color: "var(--accent-light)" }}>
+                {selectedUser.unlimitedCredits ? "Unlimited" : selectedUser.credits.toLocaleString()}
               </div>
             </div>
           </div>
@@ -342,7 +343,7 @@ export default function AdminPanel() {
               </>
             ) : (
               <>
-                ✨ เพิ่ม{" "}
+                เพิ่ม{" "}
                 {credits && Number.isFinite(parseInt(credits, 10)) && parseInt(credits, 10) > 0
                   ? `${parseInt(credits, 10).toLocaleString()} เครดิต`
                   : "เครดิต"}

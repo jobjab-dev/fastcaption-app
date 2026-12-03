@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FAQAccordion, FAQSchema } from "../../components/FAQAccordion";
+import {
+  BoltIcon,
+  DownloadIcon,
+  GlobeIcon,
+  PlayIcon,
+  SearchIcon,
+  UploadIcon,
+} from "../../components/Icons";
 
 export const metadata: Metadata = {
   title: "YouTube Subtitle Generator — AI-Powered SRT Files | FastCaption",
@@ -23,24 +31,23 @@ export default function YouTubeSubtitlePage() {
       <FAQSchema items={faq} />
       <section className="tool-hero">
         <div className="container">
-          <div className="section-label">▶️ YouTubers</div>
-          <h1 className="tool-hero-title">YouTube <span className="hero-gradient">Subtitle Generator</span></h1>
+          <h1 className="tool-hero-title">YouTube <span style={{ color: "var(--accent-light)" }}>Subtitle Generator</span></h1>
           <p className="section-subtitle" style={{ margin: "0 auto 32px", textAlign: "center" }}>
-            Generate accurate SRT subtitle files for YouTube in seconds. Boost SEO, accessibility, and viewer retention with AI. <strong>Free 5,000 credits — ถูกที่สุด!</strong>
+            Generate accurate SRT subtitle files for YouTube in seconds. Improve search indexing, accessibility, and retention. <strong>5,000 free starter credits.</strong>
           </p>
           <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/transcribe" className="btn btn-primary btn-xl">🚀 Generate YouTube Subtitles Free</Link>
+            <Link href="/transcribe" className="btn btn-primary btn-xl">Generate YouTube Subtitles Free</Link>
           </div>
         </div>
       </section>
 
       <section className="landing-section" style={{ background: "var(--bg-alt)" }}>
         <div className="container">
-          <div className="section-header"><h2 className="section-title">Why You Need YouTube Subtitles</h2></div>
+          <div className="section-header"><h2 className="section-title">Why Add YouTube Subtitles</h2></div>
           <div className="features-grid">
-            <div className="feature-card"><span className="feature-icon">🔍</span><h3 className="feature-title">YouTube SEO Boost</h3><p className="feature-desc">YouTube indexes subtitle text. Accurate captions make your videos discoverable for relevant search queries.</p></div>
-            <div className="feature-card"><span className="feature-icon">📈</span><h3 className="feature-title">Higher Retention</h3><p className="feature-desc">Viewers watching with subtitles stay 12% longer on average. More watch time = better algorithm ranking.</p></div>
-            <div className="feature-card"><span className="feature-icon">🌐</span><h3 className="feature-title">Global Reach</h3><p className="feature-desc">SRT files in multiple languages let your content reach viewers worldwide without dubbing.</p></div>
+            <div className="feature-card"><span className="feature-icon"><SearchIcon size={22} /></span><h3 className="feature-title">YouTube Search Indexing</h3><p className="feature-desc">YouTube indexes uploaded caption text, helping viewers discover your video through spoken topics.</p></div>
+            <div className="feature-card"><span className="feature-icon"><BoltIcon size={22} /></span><h3 className="feature-title">Higher Retention</h3><p className="feature-desc">Viewers watching with accurate captions stay engaged longer on long-form and Shorts videos.</p></div>
+            <div className="feature-card"><span className="feature-icon"><GlobeIcon size={22} /></span><h3 className="feature-title">Global Reach</h3><p className="feature-desc">Export clean SRT tracks across 15+ languages with natural Thai and CJK phrase breaks.</p></div>
           </div>
         </div>
       </section>
@@ -49,9 +56,9 @@ export default function YouTubeSubtitlePage() {
         <div className="container">
           <div className="section-header"><h2 className="section-title">How to Add Subtitles to YouTube</h2></div>
           <div className="steps-grid">
-            <div className="step-card"><div className="step-num">1</div><div className="step-icon">📤</div><h3 className="step-title">Upload to FastCaption</h3><p className="step-desc">Upload your YouTube video or export its audio (up to 50MB audio; videos auto-convert client-side).</p></div>
-            <div className="step-card"><div className="step-num">2</div><div className="step-icon">📥</div><h3 className="step-title">Download SRT File</h3><p className="step-desc">AI generates perfectly timed subtitles. Download the SRT file in one click.</p></div>
-            <div className="step-card"><div className="step-num">3</div><div className="step-icon">▶️</div><h3 className="step-title">Upload to YouTube Studio</h3><p className="step-desc">Go to YouTube Studio → Subtitles → Upload File. Your captions go live instantly.</p></div>
+            <div className="step-card"><div className="step-num">1</div><div className="step-icon"><UploadIcon size={22} /></div><h3 className="step-title">Upload to FastCaption</h3><p className="step-desc">Upload your YouTube video or audio track (videos convert client-side before upload).</p></div>
+            <div className="step-card"><div className="step-num">2</div><div className="step-icon"><DownloadIcon size={22} /></div><h3 className="step-title">Download SRT File</h3><p className="step-desc">Review lines if needed and download the standard SRT subtitle track in one click.</p></div>
+            <div className="step-card"><div className="step-num">3</div><div className="step-icon"><PlayIcon size={22} /></div><h3 className="step-title">Upload to YouTube Studio</h3><p className="step-desc">Open YouTube Studio → Subtitles → Upload File and publish immediately.</p></div>
           </div>
         </div>
       </section>
@@ -66,9 +73,9 @@ export default function YouTubeSubtitlePage() {
       <section className="landing-section" style={{ paddingBottom: 88 }}>
         <div className="container">
           <div className="cta-banner">
-            <h2 className="section-title">Grow Your YouTube Channel with <span className="hero-gradient">AI Subtitles</span></h2>
-            <p>5,000 free credits. Generate SRT files in seconds. ถูกที่สุด!</p>
-            <Link href="/login" className="btn btn-primary btn-xl">🚀 Start Free Now →</Link>
+            <h2 className="section-title">Generate YouTube <span style={{ color: "var(--accent-light)" }}>SRT Subtitles</span> Faster</h2>
+            <p>5,000 free credits on sign-up. Generate clean SRT files in seconds.</p>
+            <Link href="/login" className="btn btn-primary btn-xl">Start Free Now</Link>
           </div>
         </div>
       </section>

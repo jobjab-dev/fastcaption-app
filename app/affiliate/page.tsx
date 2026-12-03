@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { BoltIcon, CheckIcon, ClockIcon, CoinsIcon, LinkIcon, UsersIcon } from "@/app/components/Icons";
 
 interface CommissionEntry {
   id: string;
@@ -52,12 +53,12 @@ export default function AffiliatePage() {
       const data = await res.json();
       if (data.code) {
         await fetchStats();
-        setMessage(isThai ? "✅ เปิดใช้งาน Affiliate สำเร็จ!" : "✅ Affiliate activated!");
+        setMessage(isThai ? "เปิดใช้งาน Affiliate สำเร็จ" : "Affiliate activated");
       } else {
-        setMessage(`❌ ${data.error}`);
+        setMessage(data.error || "Failed");
       }
     } catch {
-      setMessage(isThai ? "❌ เกิดข้อผิดพลาด" : "❌ Failed to activate");
+      setMessage(isThai ? "เกิดข้อผิดพลาด" : "Failed to activate");
     } finally {
       setActivating(false);
     }
@@ -87,9 +88,11 @@ export default function AffiliatePage() {
       <div className="page">
         <div className="container" style={{ maxWidth: "600px" }}>
           <div style={{ textAlign: "center", padding: "40px 0" }}>
-            <div style={{ fontSize: "3rem", marginBottom: "16px" }}>🤝</div>
+            <div style={{ display: "inline-flex", color: "var(--accent-light)", marginBottom: "16px" }}>
+              <UsersIcon size={36} />
+            </div>
             <h1 style={{ fontSize: "2rem", marginBottom: "12px" }}>{t("aff.title")}</h1>
-            <p style={{ color: "var(--text-secondary)", fontSize: "1.05rem", marginBottom: "32px", lineHeight: 1.7 }}>
+            <p style={{ color: "var(--text-secondary)", fontSize: "1.02rem", marginBottom: "32px", lineHeight: 1.7 }}>
               {t("aff.desc", { pct: 20 })}
             </p>
 
@@ -97,14 +100,14 @@ export default function AffiliatePage() {
               <h3 style={{ marginBottom: "16px", fontSize: "1.1rem" }}>{t("aff.benefits")}</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                 {[
-                  { icon: "🎁", text: t("aff.b1", { pct: 20 }) },
-                  { icon: "⚡", text: t("aff.b2") },
-                  { icon: "🔗", text: t("aff.b3") },
-                  { icon: "📊", text: t("aff.b4") },
-                  { icon: "🍪", text: t("aff.b5") },
+                  { icon: <CoinsIcon size={17} />, text: t("aff.b1", { pct: 20 }) },
+                  { icon: <BoltIcon size={17} />, text: t("aff.b2") },
+                  { icon: <LinkIcon size={17} />, text: t("aff.b3") },
+                  { icon: <CheckIcon size={17} />, text: t("aff.b4") },
+                  { icon: <ClockIcon size={17} />, text: t("aff.b5") },
                 ].map((item, i) => (
                   <div key={i} style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                    <span style={{ fontSize: "1.2rem" }}>{item.icon}</span>
+                    <span style={{ color: "var(--accent-light)", display: "inline-flex" }}>{item.icon}</span>
                     <span style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>{item.text}</span>
                   </div>
                 ))}
@@ -125,7 +128,10 @@ export default function AffiliatePage() {
             </button>
 
             {message && (
-              <div style={{ marginTop: "12px", padding: "10px 16px", borderRadius: "8px", background: message.startsWith("✅") ? "rgba(52,211,153,0.15)" : "rgba(239,68,68,0.15)", fontSize: "0.9rem" }}>
+              <div
+                className={message === (isThai ? "เปิดใช้งาน Affiliate สำเร็จ" : "Affiliate activated") ? "alert alert-success" : "alert alert-error"}
+                style={{ marginTop: "12px", fontSize: "0.9rem" }}
+              >
                 {message}
               </div>
             )}
@@ -147,14 +153,17 @@ export default function AffiliatePage() {
         </p>
 
         {message && (
-          <div style={{ marginBottom: "16px", padding: "10px 16px", borderRadius: "8px", background: message.startsWith("✅") ? "rgba(52,211,153,0.15)" : "rgba(239,68,68,0.15)", fontSize: "0.9rem" }}>
+          <div
+            className={message === (isThai ? "เปิดใช้งาน Affiliate สำเร็จ" : "Affiliate activated") ? "alert alert-success" : "alert alert-error"}
+            style={{ marginBottom: "16px", fontSize: "0.9rem" }}
+          >
             {message}
           </div>
         )}
 
         {/* Referral Link */}
         <div className="card" style={{ marginBottom: "24px" }}>
-          <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "8px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>
+          <div style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "8px", fontWeight: 600 }}>
             {t("aff.yourLink")}
           </div>
           <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
@@ -207,7 +216,7 @@ export default function AffiliatePage() {
 
         {/* How it works */}
         <div className="card" style={{ marginBottom: "24px", padding: "16px 20px" }}>
-          <h3 style={{ marginBottom: "12px", fontSize: "1rem" }}>💡 {t("aff.howItWorks")}</h3>
+          <h3 style={{ marginBottom: "12px", fontSize: "1rem" }}>{t("aff.howItWorks")}</h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "0.88rem", color: "var(--text-secondary)" }}>
             <div>1. {t("aff.step1")}</div>
             <div>2. {t("aff.step2")}</div>
@@ -216,7 +225,7 @@ export default function AffiliatePage() {
         </div>
 
         {/* Commission History */}
-        <h2 style={{ fontSize: "1.2rem", marginBottom: "16px" }}>🎁 {t("aff.commissionHistory")}</h2>
+        <h2 style={{ fontSize: "1.2rem", marginBottom: "16px" }}>{t("aff.commissionHistory")}</h2>
         {!stats.recentCommissions?.length ? (
           <div className="card">
             <p style={{ color: "var(--text-secondary)", textAlign: "center", padding: "24px 0" }}>

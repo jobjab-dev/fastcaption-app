@@ -3,6 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import "./api-docs.css";
+import {
+  AlertIcon,
+  BoltIcon,
+  ClockIcon,
+  CoinsIcon,
+  FileTextIcon,
+  FolderIcon,
+  GlobeIcon,
+  KeyIcon,
+  MicIcon,
+  ShieldIcon,
+  TerminalIcon,
+} from "@/app/components/Icons";
 
 /* ── Reusable Code Block with Tabs ── */
 function CodeBlock({
@@ -278,41 +291,43 @@ export default function ApiDocsPage() {
     <div className="page">
       {/* ── Hero ── */}
       <section className="api-hero">
-        <div className="api-badge">✦ Production Ready</div>
+        <div className="api-badge">REST API v1</div>
         <h1 className="api-hero-title">
-          FastCaption <span className="hero-gradient">API</span>
+          FastCaption <span style={{ color: "var(--accent-light)" }}>API</span>
         </h1>
         <p className="api-hero-subtitle">
-          Integrate AI-powered transcription and subtitle generation into your apps, bots, and workflows.
-          Get word-level timestamps, multi-language support, and TikTok-style ASS subtitles via a simple REST API.
+          Integrate AI transcription and subtitle formatting into your apps, bots, and automation pipelines.
+          Get word-level JSON timestamps, SRT, and TikTok-ready ASS subtitles through two REST endpoints.
         </p>
         <div className="api-hero-actions">
           <Link href="/dashboard/api-keys" className="btn btn-primary btn-lg">
-            🔑 Get API Key
+            <KeyIcon size={16} />
+            <span>Get API Key</span>
           </Link>
           <a href="#endpoints" className="btn btn-secondary btn-lg">
-            📖 View Endpoints
+            <TerminalIcon size={16} />
+            <span>View Endpoints</span>
           </a>
         </div>
 
         <div className="api-base-url" onClick={copyBaseUrl} title="Click to copy">
           <span className="label">Base URL</span>
-          <span>{baseUrlCopied ? "✓ Copied!" : "https://fastcaption.app/api/v1"}</span>
+          <span>{baseUrlCopied ? "Copied" : "https://fastcaption.app/api/v1"}</span>
         </div>
 
         <div className="api-features">
-          <div className="api-feature fade-in-up">
-            <div className="api-feature-icon">⚡</div>
+          <div className="api-feature">
+            <div className="api-feature-icon"><BoltIcon size={20} /></div>
             <div className="api-feature-title">Fast Processing</div>
-            <div className="api-feature-desc">10-min audio processed in ~30 seconds. GPU-accelerated WhisperX.</div>
+            <div className="api-feature-desc">10-minute audio processed in ~30 seconds with GPU-accelerated WhisperX.</div>
           </div>
-          <div className="api-feature fade-in-up">
-            <div className="api-feature-icon">🌍</div>
+          <div className="api-feature">
+            <div className="api-feature-icon"><GlobeIcon size={20} /></div>
             <div className="api-feature-title">15+ Languages</div>
             <div className="api-feature-desc">Thai, English, Japanese, Korean, Chinese, and more with auto-detection.</div>
           </div>
-          <div className="api-feature fade-in-up">
-            <div className="api-feature-icon">💰</div>
+          <div className="api-feature">
+            <div className="api-feature-icon"><CoinsIcon size={20} /></div>
             <div className="api-feature-title">Pay Per Use</div>
             <div className="api-feature-desc">No subscriptions. Credits never expire. Start free with 5,000 credits.</div>
           </div>
@@ -325,27 +340,27 @@ export default function ApiDocsPage() {
           <div>
             {/* ── Quick Start ── */}
             <section className="api-section" id="quickstart">
-              <h2 className="api-section-title">🚀 Quick Start</h2>
+              <h2 className="api-section-title">Quick Start</h2>
               <p className="api-section-desc">
-                Get up and running with the FastCaption API in under 2 minutes.
+                Integrate and run your first transcription request in under two minutes.
               </p>
 
               <div className="api-steps">
-                <div className="api-step fade-in-up">
+                <div className="api-step">
                   <div className="api-step-num">1</div>
                   <div className="api-step-title">Get Your API Key</div>
                   <div className="api-step-desc">
-                    Go to <Link href="/dashboard/api-keys" style={{ color: "var(--accent-light)" }}>Dashboard → API Keys</Link> and create a new key. Save it securely.
+                    Go to <Link href="/dashboard/api-keys" style={{ color: "var(--accent-light)" }}>Dashboard / API Keys</Link> and create a new key. Save it securely.
                   </div>
                 </div>
-                <div className="api-step fade-in-up">
+                <div className="api-step">
                   <div className="api-step-num">2</div>
                   <div className="api-step-title">Send a Request</div>
                   <div className="api-step-desc">
                     Upload audio via <code className="api-inline-code">POST /api/v1/transcribe</code> with your API key as Bearer token.
                   </div>
                 </div>
-                <div className="api-step fade-in-up">
+                <div className="api-step">
                   <div className="api-step-num">3</div>
                   <div className="api-step-title">Get Results</div>
                   <div className="api-step-desc">
@@ -371,13 +386,13 @@ export default function ApiDocsPage() {
 
             {/* ── Authentication ── */}
             <section className="api-section" id="authentication">
-              <h2 className="api-section-title">🔐 Authentication</h2>
+              <h2 className="api-section-title">Authentication</h2>
               <p className="api-section-desc">
                 All API requests require a valid API key sent as a Bearer token in the Authorization header.
               </p>
 
               <div className="auth-box">
-                <h3>🔑 Authorization Header</h3>
+                <h3><KeyIcon size={16} /> Authorization Header</h3>
                 <p>
                   Include your API key in every request using the <code className="api-inline-code">Authorization</code> header:
                 </p>
@@ -389,9 +404,12 @@ export default function ApiDocsPage() {
                     },
                   ]}
                 />
-                <p style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                  ⚠️ Keep your API key secret. Do not expose it in client-side code or public repositories.
-                  If compromised, delete the key immediately from your Dashboard and create a new one.
+                <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", display: "flex", alignItems: "flex-start", gap: "8px", marginBottom: 0 }}>
+                  <AlertIcon size={15} style={{ color: "var(--warning)", marginTop: "3px" }} />
+                  <span>
+                    Keep your API key secret. Do not expose it in client-side code or public repositories.
+                    If compromised, revoke the key immediately from your Dashboard and create a new one.
+                  </span>
                 </p>
               </div>
             </section>
@@ -400,7 +418,7 @@ export default function ApiDocsPage() {
 
             {/* ── Endpoints ── */}
             <section className="api-section" id="endpoints">
-              <h2 className="api-section-title">📡 Endpoints</h2>
+              <h2 className="api-section-title">Endpoints</h2>
               <p className="api-section-desc">
                 Two endpoints available — transcription (uses credits) and ASS generation (free).
               </p>
@@ -549,7 +567,7 @@ export default function ApiDocsPage() {
 
             {/* ── Error Codes ── */}
             <section className="api-section" id="errors">
-              <h2 className="api-section-title">⚠️ Error Codes</h2>
+              <h2 className="api-section-title">Error Codes</h2>
               <p className="api-section-desc">
                 Standard HTTP status codes are used. All error responses include a JSON body with an <code className="api-inline-code">error</code> field.
               </p>
@@ -580,13 +598,13 @@ export default function ApiDocsPage() {
 
             {/* ── Credits & Pricing ── */}
             <section className="api-section" id="pricing">
-              <h2 className="api-section-title">💳 Credits & Pricing</h2>
+              <h2 className="api-section-title">Credits &amp; Pricing</h2>
               <p className="api-section-desc">
                 The API uses the same credit system as the web app. Credits are deducted based on audio duration.
               </p>
 
               <div className="credits-info">
-                <h3>📊 How Credits Work</h3>
+                <h3><CoinsIcon size={17} /> How Credits Work</h3>
                 <p>
                   Credits are calculated per second of audio. The formula is:
                 </p>
@@ -640,7 +658,7 @@ export default function ApiDocsPage() {
                   Failed transcriptions are <strong>automatically refunded</strong>.
                   <br />
                   <Link href="/pricing" style={{ color: "var(--accent-light)" }}>
-                    View credit packs →
+                    View credit packs
                   </Link>
                 </p>
               </div>
@@ -650,7 +668,7 @@ export default function ApiDocsPage() {
 
             {/* ── Rate Limits ── */}
             <section className="api-section" id="limits">
-              <h2 className="api-section-title">🛡️ Rate Limits</h2>
+              <h2 className="api-section-title"><ShieldIcon size={20} style={{ color: "var(--accent-light)" }} /> Rate Limits</h2>
               <p className="api-section-desc">
                 The API is rate-limited by your credit balance. There are no per-minute request limits,
                 but the following constraints apply:
@@ -659,28 +677,28 @@ export default function ApiDocsPage() {
               <div className="auth-box">
                 <div style={{ display: "grid", gap: "16px" }}>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-                    <span style={{ fontSize: "1.2rem" }}>📁</span>
+                    <FolderIcon size={18} style={{ color: "var(--accent-light)", marginTop: "2px" }} />
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "0.92rem", marginBottom: "4px" }}>Max File Size</div>
                       <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)" }}>50MB per upload</div>
                     </div>
                   </div>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-                    <span style={{ fontSize: "1.2rem" }}>🔑</span>
+                    <KeyIcon size={18} style={{ color: "var(--accent-light)", marginTop: "2px" }} />
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "0.92rem", marginBottom: "4px" }}>API Keys</div>
                       <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)" }}>Up to 5 keys per account</div>
                     </div>
                   </div>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-                    <span style={{ fontSize: "1.2rem" }}>⏱️</span>
+                    <ClockIcon size={18} style={{ color: "var(--accent-light)", marginTop: "2px" }} />
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "0.92rem", marginBottom: "4px" }}>Concurrent Requests</div>
                       <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)" }}>Requests are processed sequentially per user. For batch processing, send requests one at a time.</div>
                     </div>
                   </div>
                   <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-                    <span style={{ fontSize: "1.2rem" }}>🎧</span>
+                    <MicIcon size={18} style={{ color: "var(--accent-light)", marginTop: "2px" }} />
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "0.92rem", marginBottom: "4px" }}>Supported Formats</div>
                       <div style={{ fontSize: "0.86rem", color: "var(--text-secondary)" }}>MP3, WAV, M4A, AAC, FLAC, OGG, WEBM, MP4, MOV, and more</div>
@@ -695,17 +713,19 @@ export default function ApiDocsPage() {
             {/* ── CTA ── */}
             <section className="api-section" style={{ textAlign: "center", paddingBottom: "80px" }}>
               <div className="cta-banner">
-                <h2 className="section-title">Ready to build?</h2>
+                <h2 className="section-title">Ready to integrate FastCaption?</h2>
                 <p>
-                  Get your API key and start integrating FastCaption into your workflow today.
-                  5,000 free credits included with every account.
+                  Create an API key and start converting audio and generating subtitles in your workflow.
+                  5,000 free credits included with every new account.
                 </p>
                 <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
                   <Link href="/dashboard/api-keys" className="btn btn-primary btn-lg">
-                    🔑 Create API Key
+                    <KeyIcon size={16} />
+                    <span>Create API Key</span>
                   </Link>
                   <Link href="/pricing" className="btn btn-secondary btn-lg">
-                    💰 View Pricing
+                    <FileTextIcon size={16} />
+                    <span>View Pricing</span>
                   </Link>
                 </div>
               </div>

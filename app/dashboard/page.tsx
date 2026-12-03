@@ -69,9 +69,19 @@ export default async function DashboardPage() {
         <div className="stats-grid">
           <div className="stat-card">
             <div className="stat-label">{t("dash.credits")}</div>
-            <div className="stat-value accent">{credits.toLocaleString()}</div>
+            <div className="stat-value accent">
+              {user.unlimitedCredits
+                ? locale === "th"
+                  ? "ไม่จำกัด"
+                  : "Unlimited"
+                : credits.toLocaleString()}
+            </div>
             <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: "4px" }}>
-              ≈ {creditsMin}
+              {user.unlimitedCredits
+                ? locale === "th"
+                  ? "ใช้งานได้ไม่จำกัดนาที"
+                  : "Unlimited minutes"
+                : `≈ ${creditsMin}`}
             </div>
           </div>
           <div className="stat-card">

@@ -31,6 +31,19 @@ import { EditorCanvas } from "./components/EditorCanvas";
 import { EditorTimeline } from "./components/EditorTimeline";
 import { CaptionListPanel } from "./components/CaptionListPanel";
 import { StyleInspectorPanel } from "./components/StyleInspectorPanel";
+import {
+  ChevronDownIcon,
+  ClockIcon,
+  DownloadIcon,
+  FileTextIcon,
+  FilmIcon,
+  KeyboardIcon,
+  MicIcon,
+  RedoIcon,
+  UndoIcon,
+  UploadIcon,
+  XIcon,
+} from "@/app/components/Icons";
 
 const DRAFT_KEY = "fastcaption-studio-draft-v1";
 const MAX_HISTORY = 50;
@@ -485,31 +498,31 @@ function StudioInner() {
     <div
       style={{
         height: "calc(100vh - 56px)",
-        background: "#07090f",
-        color: "#f1f5f9",
+        background: "var(--bg-alt)",
+        color: "var(--text-primary)",
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
-        fontFamily: "'Inter', sans-serif",
+        fontFamily: "var(--font-body)",
       }}
     >
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&family=Kanit:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&family=Prompt:wght@400;600;700&family=Sarabun:wght@400;600;700&display=swap');
-        .studio-btn { border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #e2e8f0; border-radius: 6px; padding: 5px 10px; font-size: 0.76rem; font-weight: 500; cursor: pointer; font-family: inherit; transition: all 0.15s; white-space: nowrap; }
-        .studio-btn:hover:not(:disabled) { border-color: rgba(249,115,22,0.5); background: rgba(249,115,22,0.12); }
+        .studio-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); border-radius: 6px; padding: 5px 10px; font-size: 0.78rem; font-weight: 500; cursor: pointer; font-family: inherit; transition: border-color 0.15s, background-color 0.15s; white-space: nowrap; }
+        .studio-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-subtle); }
         .studio-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-        .studio-btn.primary { background: linear-gradient(135deg, #f97316, #ea580c); border: none; color: #fff; font-weight: 600; }
-        .studio-btn.primary:hover:not(:disabled) { background: linear-gradient(135deg, #fb923c, #f97316); }
-        .studio-chip { border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: #cbd5e1; border-radius: 6px; padding: 4px 8px; font-size: 0.72rem; cursor: pointer; font-family: inherit; }
-        .studio-chip.active { background: rgba(249,115,22,0.2); border-color: #f97316; color: #fff; font-weight: 600; }
-        .studio-select, .studio-input { width: 100%; background: #111827; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 5px 8px; font-size: 0.76rem; font-family: inherit; outline: none; }
-        .studio-select:focus, .studio-input:focus { border-color: #f97316; }
-        .studio-time-input { width: 66px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; color: #fb923c; font-family: monospace; font-size: 0.7rem; padding: 2px 4px; text-align: center; }
-        .studio-icon-btn { border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: #cbd5e1; border-radius: 4px; width: 22px; height: 22px; font-size: 0.7rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-        .studio-icon-btn:hover { border-color: #f97316; color: #fff; }
-        .studio-icon-btn.danger:hover { border-color: #f87171; color: #f87171; }
-        .studio-label { display: block; font-size: 0.68rem; color: #94a3b8; margin-bottom: 4px; font-weight: 600; }
-        .studio-val { font-size: 0.7rem; color: #cbd5e1; font-family: monospace; }
+        .studio-btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
+        .studio-btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+        .studio-chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 4px 8px; font-size: 0.72rem; cursor: pointer; font-family: inherit; }
+        .studio-chip.active { background: var(--accent-subtle); border-color: var(--accent); color: var(--text-primary); font-weight: 600; }
+        .studio-select, .studio-input { width: 100%; background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 0.76rem; font-family: inherit; outline: none; }
+        .studio-select:focus, .studio-input:focus { border-color: var(--accent); }
+        .studio-time-input { width: 66px; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 4px; color: var(--accent-light); font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.7rem; padding: 2px 4px; text-align: center; }
+        .studio-icon-btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 4px; width: 22px; height: 22px; font-size: 0.7rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+        .studio-icon-btn:hover { border-color: var(--accent); color: var(--text-primary); }
+        .studio-icon-btn.danger:hover { border-color: var(--error); color: var(--error); }
+        .studio-label { display: block; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
+        .studio-val { font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
         .studio-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr 260px; }
         @media (max-width: 1024px) {
           .studio-grid { grid-template-columns: 1fr; overflow-y: auto; }
@@ -559,7 +572,8 @@ function StudioInner() {
             className="studio-btn"
             onClick={() => videoInputRef.current?.click()}
           >
-            📹 {videoFile ? videoFile.name.slice(0, 16) : isThai ? "เปิดวิดีโอ" : "Open Video"}
+            <FilmIcon size={14} />
+            <span>{videoFile ? videoFile.name.slice(0, 16) : isThai ? "เปิดวิดีโอ" : "Open Video"}</span>
           </button>
 
           <button
@@ -567,7 +581,8 @@ function StudioInner() {
             className="studio-btn"
             onClick={() => subInputRef.current?.click()}
           >
-            📥 {isThai ? "นำเข้าซับ" : "Import SRT/ASS"}
+            <UploadIcon size={14} />
+            <span>{isThai ? "นำเข้าซับ" : "Import SRT/ASS"}</span>
           </button>
 
           {jobs.length > 0 && (
@@ -620,7 +635,8 @@ function StudioInner() {
             disabled={!videoFile || busy || exporting}
             onClick={handleTranscribe}
           >
-            {busy ? `⏳ ${status || "..."}` : `🎙 ${isThai ? "ถอดเสียง AI" : "AI Transcribe"}`}
+            {busy ? <ClockIcon size={14} /> : <MicIcon size={14} />}
+            <span>{busy ? (status || "...") : (isThai ? "ถอดเสียง AI" : "AI Transcribe")}</span>
           </button>
         </div>
 
@@ -631,8 +647,9 @@ function StudioInner() {
             disabled={!history.length}
             onClick={undo}
             title="Undo (Ctrl+Z)"
+            aria-label="Undo"
           >
-            ↩
+            <UndoIcon size={14} />
           </button>
           <button
             type="button"
@@ -640,8 +657,9 @@ function StudioInner() {
             disabled={!redoStack.length}
             onClick={redo}
             title="Redo (Ctrl+Y)"
+            aria-label="Redo"
           >
-            ↪
+            <RedoIcon size={14} />
           </button>
 
           {activeJobId && (
@@ -651,7 +669,7 @@ function StudioInner() {
               disabled={busy || !captions.length}
               onClick={handleSaveJob}
             >
-              💾 {isThai ? "บันทึกงาน" : "Save Job"}
+              <span>{isThai ? "บันทึกงาน" : "Save Job"}</span>
             </button>
           )}
 
@@ -659,10 +677,11 @@ function StudioInner() {
             <button
               type="button"
               className="studio-btn"
-              style={{ borderColor: "#f87171", color: "#f87171" }}
+              style={{ borderColor: "var(--error)", color: "var(--error)" }}
               onClick={() => exportAbortRef.current?.abort()}
             >
-              ✕ {isThai ? "ยกเลิก Export" : "Cancel Export"} ({status})
+              <XIcon size={14} />
+              <span>{isThai ? "ยกเลิก Export" : "Cancel Export"} ({status})</span>
             </button>
           ) : (
             <div style={{ position: "relative" }}>
@@ -672,7 +691,9 @@ function StudioInner() {
                 disabled={!captions.length || busy}
                 onClick={() => setExportOpen((o) => !o)}
               >
-                📤 Export ▾
+                <DownloadIcon size={14} />
+                <span>Export</span>
+                <ChevronDownIcon size={13} />
               </button>
               {exportOpen && (
                 <div
@@ -680,11 +701,11 @@ function StudioInner() {
                     position: "absolute",
                     right: 0,
                     top: "calc(100% + 6px)",
-                    width: "210px",
-                    background: "#111827",
-                    border: "1px solid rgba(255,255,255,0.14)",
+                    width: "216px",
+                    background: "var(--surface)",
+                    border: "1px solid var(--border)",
                     borderRadius: "8px",
-                    boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
+                    boxShadow: "var(--shadow)",
                     zIndex: 40,
                     padding: "4px",
                     display: "flex",
@@ -697,30 +718,33 @@ function StudioInner() {
                       key={fmt}
                       type="button"
                       className="studio-btn"
-                      style={{ textAlign: "left", border: "none", background: "transparent" }}
+                      style={{ textAlign: "left", border: "none", background: "transparent", width: "100%" }}
                       onClick={() => handleExportText(fmt)}
                     >
-                      📄 Export .{fmt.toUpperCase()}
+                      <FileTextIcon size={14} />
+                      <span>Export .{fmt.toUpperCase()}</span>
                     </button>
                   ))}
-                  <div style={{ height: "1px", background: "rgba(255,255,255,0.08)", margin: "2px 0" }} />
+                  <div style={{ height: "1px", background: "var(--border)", margin: "2px 0" }} />
                   <button
                     type="button"
                     className="studio-btn"
-                    style={{ textAlign: "left", border: "none", background: "transparent" }}
+                    style={{ textAlign: "left", border: "none", background: "transparent", width: "100%" }}
                     disabled={!videoUrl}
                     onClick={() => handleExportVideo("mp4")}
                   >
-                    🎬 Export Video (.MP4)
+                    <FilmIcon size={14} />
+                    <span>Export Video (.MP4)</span>
                   </button>
                   <button
                     type="button"
                     className="studio-btn"
-                    style={{ textAlign: "left", border: "none", background: "transparent" }}
+                    style={{ textAlign: "left", border: "none", background: "transparent", width: "100%" }}
                     disabled={!videoUrl}
                     onClick={() => handleExportVideo("webm")}
                   >
-                    🎞 Export Video (.WebM)
+                    <FilmIcon size={14} />
+                    <span>Export Video (.WebM)</span>
                   </button>
                 </div>
               )}
@@ -732,8 +756,9 @@ function StudioInner() {
             className="studio-btn"
             onClick={() => setHelpOpen((o) => !o)}
             title="Keyboard Shortcuts"
+            aria-label="Keyboard Shortcuts"
           >
-            ⌨
+            <KeyboardIcon size={15} />
           </button>
         </div>
       </div>

@@ -98,11 +98,11 @@ ${wordList}
               : {}),
           },
         });
-        console.log(`[gemini-segmenter] ✅ Got response from ${model}`);
+        console.log(`[gemini-segmenter] Got response from ${model}`);
         break;
       } catch (err) {
         lastError = err;
-        console.warn(`[gemini-segmenter] ⚠️ ${model} failed, trying next...`);
+        console.warn(`[gemini-segmenter] ${model} failed, trying next...`);
       }
     }
 
@@ -230,13 +230,13 @@ ${wordList}
 
     if (coverageRatio < 0.95) {
       // AI response lost more than 5% of words — unreliable, fall back
-      console.warn(`[gemini-segmenter] ⚠️ Coverage too low: ${totalCovered}/${words.length} words (${(coverageRatio * 100).toFixed(1)}%). Falling back to non-AI segmentation.`);
+      console.warn(`[gemini-segmenter] Coverage too low: ${totalCovered}/${words.length} words (${(coverageRatio * 100).toFixed(1)}%). Falling back to non-AI segmentation.`);
       return null;
     }
 
     if (totalCovered < words.length) {
       // Some words missing — patch them in by finding gaps
-      console.warn(`[gemini-segmenter] ⚠️ Missing ${words.length - totalCovered} words, patching gaps...`);
+      console.warn(`[gemini-segmenter] Missing ${words.length - totalCovered} words, patching gaps...`);
       for (let i = 0; i < words.length; i++) {
         if (!coveredIndices.has(i)) {
           // Find the nearest group to append to
@@ -255,10 +255,10 @@ ${wordList}
       }
     }
 
-    console.log(`[gemini-segmenter] ✅ AI re-segmented ${words.length} words into ${groups.length} groups (${uniqueSplits.length} split points, coverage: ${totalCovered}/${words.length})`);
+    console.log(`[gemini-segmenter] AI re-segmented ${words.length} words into ${groups.length} groups (${uniqueSplits.length} split points, coverage: ${totalCovered}/${words.length})`);
     return groups;
   } catch (error) {
-    console.error("[gemini-segmenter] ❌ Gemini API error:", error);
+    console.error("[gemini-segmenter] Gemini API error:", error);
     return null;
   }
 }

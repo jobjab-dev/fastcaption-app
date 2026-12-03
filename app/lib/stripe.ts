@@ -14,7 +14,7 @@ export function getStripe(): Stripe {
 
 // --- Credit Packages (fixed prices in THB and USD) ---
 
-// 🔥 PROMO: 5x credits — originalCredits shows pre-promo amount for strikethrough UI
+// Promo: 5x credits — originalCredits shows pre-promo amount for strikethrough UI
 export const CREDIT_PACKAGES = [
   {
     id: "starter",

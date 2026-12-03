@@ -39,14 +39,14 @@ export const OMISE_PAYMENT_METHODS: {
   icon: string;
   flow: "redirect" | "app_redirect" | "offline";
 }[] = [
-  { id: "promptpay", name: "PromptPay QR", icon: "🔲", flow: "offline" },
-  { id: "truemoney_jumpapp", name: "TrueMoney Wallet", icon: "💰", flow: "app_redirect" },
-  { id: "rabbit_linepay", name: "Rabbit LINE Pay", icon: "💚", flow: "redirect" },
-  { id: "mobile_banking_scb", name: "SCB Easy", icon: "🏦", flow: "app_redirect" },
-  { id: "mobile_banking_kbank", name: "K PLUS", icon: "🏦", flow: "app_redirect" },
-  { id: "mobile_banking_bbl", name: "Bangkok Bank", icon: "🏦", flow: "app_redirect" },
-  { id: "mobile_banking_bay", name: "Krungsri (KMA)", icon: "🏦", flow: "app_redirect" },
-  { id: "mobile_banking_ktb", name: "Krungthai NEXT", icon: "🏦", flow: "app_redirect" },
+  { id: "promptpay", name: "PromptPay QR", icon: "QR", flow: "offline" },
+  { id: "truemoney_jumpapp", name: "TrueMoney Wallet", icon: "TM", flow: "app_redirect" },
+  { id: "rabbit_linepay", name: "Rabbit LINE Pay", icon: "LP", flow: "redirect" },
+  { id: "mobile_banking_scb", name: "SCB Easy", icon: "SCB", flow: "app_redirect" },
+  { id: "mobile_banking_kbank", name: "K PLUS", icon: "KBANK", flow: "app_redirect" },
+  { id: "mobile_banking_bbl", name: "Bangkok Bank", icon: "BBL", flow: "app_redirect" },
+  { id: "mobile_banking_bay", name: "Krungsri (KMA)", icon: "BAY", flow: "app_redirect" },
+  { id: "mobile_banking_ktb", name: "Krungthai NEXT", icon: "KTB", flow: "app_redirect" },
 ];
 
 /** Create an Omise charge using a source */

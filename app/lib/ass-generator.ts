@@ -707,7 +707,7 @@ export async function buildCaptionsByPauseAI(
 
       if (charCoverage < 0.8) {
         // AI captions lost too many characters — fall back
-        console.warn(`[ass] ⚠️ AI caption char coverage too low: ${totalCaptionChars}/${totalWordChars} (${(charCoverage * 100).toFixed(1)}%). Falling back.`);
+        console.warn(`[ass] AI caption char coverage too low: ${totalCaptionChars}/${totalWordChars} (${(charCoverage * 100).toFixed(1)}%). Falling back.`);
       } else {
         console.log(`[ass] AI segmentation: ${caps.length} captions (char coverage: ${(charCoverage * 100).toFixed(1)}%)`);
         const aiMerged = mergeOrphanCaptions(caps, maxChars);

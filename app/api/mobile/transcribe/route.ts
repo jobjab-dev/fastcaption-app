@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
             userId: user.id,
             type: "signup_bonus",
             credits: 5000,
-            description: "🎉 Mobile app — welcome credits!",
+            description: "Mobile app — welcome credits",
           },
         });
       }

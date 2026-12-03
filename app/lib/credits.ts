@@ -2,6 +2,7 @@ import { prisma } from "./db";
 
 // 1000 credits = 5 minutes = 300 seconds
 const CREDITS_PER_300_SEC = 1000;
+export const UNLIMITED_CREDITS_BALANCE = 999_999_999;
 
 /** Calculate credits needed for a given audio duration in seconds */
 export function calculateCredits(durationSeconds: number): number {
@@ -19,14 +20,16 @@ export function creditsToMinutes(credits: number): string {
 export async function getUserCredits(userId: string): Promise<number> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { credits: true },
+    select: { credits: true, unlimitedCredits: true },
   });
+  if (user?.unlimitedCredits) return UNLIMITED_CREDITS_BALANCE;
   return user?.credits ?? 0;
 }
 
 /**
  * Atomically deduct credits for a transcription job using conditional updateMany.
  * Prevents concurrent TOCTOU overdrafts into negative balances.
+ * Unlimited accounts record usage with 0 deduction.
  */
 export async function deductCredits(
   userId: string,
@@ -39,6 +42,23 @@ export async function deductCredits(
   }
 
   return prisma.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({
+      where: { id: userId },
+      select: { unlimitedCredits: true },
+    });
+
+    if (target?.unlimitedCredits) {
+      await tx.transaction.create({
+        data: {
+          userId,
+          type: "usage",
+          credits: 0,
+          description: `Transcribe [${jobId.slice(-6)}]: ${fileName} (unlimited)`,
+        },
+      });
+      return true;
+    }
+
     const updated = await tx.user.updateMany({
       where: {
         id: userId,
@@ -81,6 +101,16 @@ export async function addCredits(
     throw new Error("Invalid credit addition amount");
   }
 
+  if (type === "refund") {
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { unlimitedCredits: true },
+    });
+    if (target?.unlimitedCredits) {
+      return { added: false };
+    }
+  }
+
   try {
     await prisma.$transaction([
       prisma.user.update({
@@ -120,6 +150,6 @@ export async function giveSignupBonus(userId: string): Promise<void> {
     userId,
     5000,
     "signup_bonus",
-    "🎁 Free signup bonus: 5,000 credits"
+    "Free signup bonus: 5,000 credits"
   );
 }

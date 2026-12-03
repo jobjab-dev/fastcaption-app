@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
             userId: user.id,
             type: "rewarded_ad",
             credits: REWARD_CREDITS,
-            description: `🎬 Rewarded Ad — ${REWARD_CREDITS} credits`,
+            description: `Rewarded Ad — ${REWARD_CREDITS} credits`,
             stripeId: `ad_${eventId}`,
             gateway: "rewarded_ad",
             source: "app",

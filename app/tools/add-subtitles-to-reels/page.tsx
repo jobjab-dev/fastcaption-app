@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FAQAccordion, FAQSchema } from "../../components/FAQAccordion";
+import {
+  BoltIcon,
+  CaptionsIcon,
+  CheckCircleIcon,
+  FilmIcon,
+  GlobeIcon,
+  UploadIcon,
+} from "../../components/Icons";
 
 export const metadata: Metadata = {
   title: "Add Subtitles to Instagram Reels — AI Subtitle Generator | FastCaption",
@@ -23,13 +31,12 @@ export default function AddSubtitlesToReelsPage() {
       <FAQSchema items={faq} />
       <section className="tool-hero">
         <div className="container">
-          <div className="section-label">📸 Instagram Creators</div>
-          <h1 className="tool-hero-title">Add Subtitles to <span className="hero-gradient">Instagram Reels</span></h1>
+          <h1 className="tool-hero-title">Add Subtitles to <span style={{ color: "var(--accent-light)" }}>Instagram Reels</span></h1>
           <p className="section-subtitle" style={{ margin: "0 auto 32px", textAlign: "center" }}>
-            Boost engagement by adding AI-generated subtitles to your Reels. Professional word-by-word captions in seconds. <strong>Free to start!</strong>
+            Create word-by-word Reels subtitles in seconds and export styled ASS or burned-in video. <strong>5,000 starter credits included.</strong>
           </p>
           <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/transcribe" className="btn btn-primary btn-xl">🚀 Add Subtitles to Reels Free</Link>
+            <Link href="/transcribe" className="btn btn-primary btn-xl">Add Subtitles to Reels Free</Link>
           </div>
         </div>
       </section>
@@ -38,9 +45,9 @@ export default function AddSubtitlesToReelsPage() {
         <div className="container">
           <div className="section-header"><h2 className="section-title">Why Add Subtitles to Your Reels</h2></div>
           <div className="features-grid">
-            <div className="feature-card"><span className="feature-icon">📊</span><h3 className="feature-title">40% More Engagement</h3><p className="feature-desc">Captioned Reels keep viewers watching longer and drive more likes, comments, and shares.</p></div>
-            <div className="feature-card"><span className="feature-icon">🌍</span><h3 className="feature-title">Reach Global Audiences</h3><p className="feature-desc">Subtitles make your content accessible in any language, expanding your potential audience worldwide.</p></div>
-            <div className="feature-card"><span className="feature-icon">♿</span><h3 className="feature-title">Accessibility</h3><p className="feature-desc">Make your content inclusive for deaf and hard-of-hearing viewers. Instagram rewards accessible content.</p></div>
+            <div className="feature-card"><span className="feature-icon"><BoltIcon size={22} /></span><h3 className="feature-title">Higher Watch Retention</h3><p className="feature-desc">Captioned Reels hold attention through silent feeds and encourage saves and shares.</p></div>
+            <div className="feature-card"><span className="feature-icon"><GlobeIcon size={22} /></span><h3 className="feature-title">Multilingual Support</h3><p className="feature-desc">Clean phrase segmentation across Thai, English, Japanese, Korean, Chinese, and more.</p></div>
+            <div className="feature-card"><span className="feature-icon"><CheckCircleIcon size={22} /></span><h3 className="feature-title">Accessible Video</h3><p className="feature-desc">Keep your Reels clear and readable for deaf and hard-of-hearing audiences.</p></div>
           </div>
         </div>
       </section>
@@ -49,9 +56,9 @@ export default function AddSubtitlesToReelsPage() {
         <div className="container">
           <div className="section-header"><h2 className="section-title">How to Add Subtitles to Reels</h2></div>
           <div className="steps-grid">
-            <div className="step-card"><div className="step-num">1</div><div className="step-icon">📤</div><h3 className="step-title">Upload Your Reel</h3><p className="step-desc">Upload your Instagram Reel video (MP4, MOV). Supports audio/video files up to 50MB (videos auto-convert to MP3).</p></div>
-            <div className="step-card"><div className="step-num">2</div><div className="step-icon">✨</div><h3 className="step-title">AI Creates Subtitles</h3><p className="step-desc">WhisperX transcribes with perfect accuracy. Download portrait ASS or SRT subtitles.</p></div>
-            <div className="step-card"><div className="step-num">3</div><div className="step-icon">🎬</div><h3 className="step-title">Burn In &amp; Upload</h3><p className="step-desc">Import subtitles into CapCut or Premiere, burn them in, and post your captioned Reel.</p></div>
+            <div className="step-card"><div className="step-num">1</div><div className="step-icon"><UploadIcon size={22} /></div><h3 className="step-title">Upload Your Reel</h3><p className="step-desc">Upload MP4 or MOV up to 50MB audio; video extracts locally before transcription.</p></div>
+            <div className="step-card"><div className="step-num">2</div><div className="step-icon"><CaptionsIcon size={22} /></div><h3 className="step-title">Generate Subtitles</h3><p className="step-desc">WhisperX transcribes at word level for portrait ASS or SRT output.</p></div>
+            <div className="step-card"><div className="step-num">3</div><div className="step-icon"><FilmIcon size={22} /></div><h3 className="step-title">Burn In &amp; Upload</h3><p className="step-desc">Export burned-in MP4 directly in /editor or import into CapCut and Premiere Pro.</p></div>
           </div>
         </div>
       </section>
@@ -66,9 +73,9 @@ export default function AddSubtitlesToReelsPage() {
       <section className="landing-section" style={{ paddingBottom: 88 }}>
         <div className="container">
           <div className="cta-banner">
-            <h2 className="section-title">Make Your Reels <span className="hero-gradient">Stand Out</span></h2>
-            <p>5,000 free credits. No credit card required. ถูกที่สุด!</p>
-            <Link href="/login" className="btn btn-primary btn-xl">🚀 Start Free Now →</Link>
+            <h2 className="section-title">Caption Your Reels <span style={{ color: "var(--accent-light)" }}>in Minutes</span></h2>
+            <p>5,000 free credits on sign-up. No credit card required.</p>
+            <Link href="/login" className="btn btn-primary btn-xl">Start Free Now</Link>
           </div>
         </div>
       </section>

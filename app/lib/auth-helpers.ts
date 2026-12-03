@@ -104,7 +104,7 @@ export async function ensureUserExistsForSupabaseUser(
       userId: user.id,
       type: "signup_bonus",
       credits: 5000,
-      description: "🎉 สมัครใหม่ — รับ credits ฟรี!",
+      description: "สมัครใหม่ — รับ 5,000 credits ฟรี",
     },
   });
 

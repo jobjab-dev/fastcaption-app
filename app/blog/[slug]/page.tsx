@@ -253,18 +253,18 @@ export default async function BlogPostPage({ params }: { params: Params }) {
             <div className="cta-banner" style={{ padding: "36px 28px" }}>
               <h2 className="section-title" style={{ fontSize: "1.4rem" }}>
                 {isThai ? (
-                  <>ลองใช้ FastCaption <span className="hero-gradient">ฟรี</span></>
+                  <>ลองใช้ FastCaption <span style={{ color: "var(--accent-light)" }}>ฟรี</span></>
                 ) : (
-                  <>Try FastCaption <span className="hero-gradient">Free</span></>
+                  <>Try FastCaption <span style={{ color: "var(--accent-light)" }}>Free</span></>
                 )}
               </h2>
               <p style={{ fontSize: "0.95rem" }}>
                 {isThai
-                  ? "5,000 เครดิตฟรี ไม่ต้องผูกบัตร เริ่มต้น ฿99!"
-                  : "5,000 free credits. No credit card needed. Starting from $2.99!"}
+                  ? "5,000 เครดิตฟรี ไม่ต้องผูกบัตร เริ่มต้น ฿99"
+                  : "5,000 free credits. No credit card needed. Starting from $2.99."}
               </p>
               <Link href="/login" className="btn btn-primary btn-lg">
-                {isThai ? "🚀 เริ่มใช้ฟรี →" : "🚀 Start Free →"}
+                {isThai ? "เริ่มใช้ฟรี" : "Start Free"}
               </Link>
             </div>
           </div>

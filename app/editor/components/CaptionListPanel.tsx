@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { formatTimecode, parseTimecode } from "../subtitle-io";
 import type { CaptionItem } from "../types";
+import { ClockIcon, MergeIcon, ScissorsIcon, XIcon } from "@/app/components/Icons";
 
 interface CaptionListPanelProps {
   captions: CaptionItem[];
@@ -70,9 +71,11 @@ export function CaptionListPanel({
             <button
               type="button"
               className="studio-chip"
+              style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
               onClick={() => setShiftOpen((v) => !v)}
             >
-              ⏱ Shift
+              <ClockIcon size={12} />
+              <span>Shift</span>
             </button>
             <button
               type="button"
@@ -194,27 +197,30 @@ export function CaptionListPanel({
                       type="button"
                       className="studio-icon-btn"
                       title={isThai ? "แบ่งครึ่งซับ" : "Split caption"}
+                      aria-label={isThai ? "แบ่งครึ่งซับ" : "Split caption"}
                       onClick={() => onSplit(c.id)}
                     >
-                      ✂
+                      <ScissorsIcon size={12} />
                     </button>
                     {idx < filtered.length - 1 && !search && (
                       <button
                         type="button"
                         className="studio-icon-btn"
                         title={isThai ? "รวมกับบรรทัดถัดไป" : "Merge with next"}
+                        aria-label={isThai ? "รวมกับบรรทัดถัดไป" : "Merge with next"}
                         onClick={() => onMergeNext(c.id)}
                       >
-                        ⊕
+                        <MergeIcon size={12} />
                       </button>
                     )}
                     <button
                       type="button"
                       className="studio-icon-btn danger"
                       title={isThai ? "ลบ" : "Delete"}
+                      aria-label={isThai ? "ลบ" : "Delete"}
                       onClick={() => onDelete(c.id)}
                     >
-                      ✕
+                      <XIcon size={12} />
                     </button>
                   </div>
                 </div>

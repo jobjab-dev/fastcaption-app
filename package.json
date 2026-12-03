@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "postinstall": "prisma generate --no-hints",
-    "build": "next build",
+    "build": "prisma generate --no-hints && next build",
     "start": "next start",
     "lint": "eslint"
   },

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FAQAccordion, FAQSchema } from "../../components/FAQAccordion";
+import { BoltIcon, FilmIcon, UploadIcon } from "../../components/Icons";
 
 export const metadata: Metadata = {
   title: "Premiere Pro Caption Alternative — Faster AI Subtitles | FastCaption",
@@ -22,13 +23,12 @@ export default function PremiereProAlternativePage() {
       <FAQSchema items={faq} />
       <section className="tool-hero">
         <div className="container">
-          <div className="section-label">🎞️ Video Editors</div>
-          <h1 className="tool-hero-title">The Faster <span className="hero-gradient">Premiere Pro Caption</span> Alternative</h1>
+          <h1 className="tool-hero-title">The Faster <span style={{ color: "var(--accent-light)" }}>Premiere Pro Caption</span> Alternative</h1>
           <p className="section-subtitle" style={{ margin: "0 auto 32px", textAlign: "center" }}>
-            Stop wasting time with slow built-in captions. FastCaption generates accurate subtitles 10x faster with AI. <strong>Free to start, ถูกกว่า Adobe!</strong>
+            Stop fixing broken Thai word breaks manually. FastCaption generates clean SRT and ASS files in seconds. <strong>Free 5,000 credits to start.</strong>
           </p>
           <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/transcribe" className="btn btn-primary btn-xl">🚀 Try FastCaption Free</Link>
+            <Link href="/transcribe" className="btn btn-primary btn-xl">Try FastCaption Free</Link>
           </div>
         </div>
       </section>
@@ -60,9 +60,9 @@ export default function PremiereProAlternativePage() {
         <div className="container">
           <div className="section-header"><h2 className="section-title">Simple Workflow for Premiere Pro Users</h2></div>
           <div className="steps-grid">
-            <div className="step-card"><div className="step-num">1</div><div className="step-icon">📤</div><h3 className="step-title">Upload Your Timeline Export</h3><p className="step-desc">Export your sequence audio as MP3/WAV, or upload the full video file directly.</p></div>
-            <div className="step-card"><div className="step-num">2</div><div className="step-icon">⚡</div><h3 className="step-title">Instant AI Transcription</h3><p className="step-desc">FastCaption generates word-level timestamps in seconds. Review and download.</p></div>
-            <div className="step-card"><div className="step-num">3</div><div className="step-icon">🎬</div><h3 className="step-title">Import SRT into Premiere</h3><p className="step-desc">Import the SRT file into Premiere Pro. Captions are perfectly timed — zero manual adjustment.</p></div>
+            <div className="step-card"><div className="step-num">1</div><div className="step-icon"><UploadIcon size={22} /></div><h3 className="step-title">Upload Your Timeline Export</h3><p className="step-desc">Export your sequence audio as MP3/WAV, or drop your video file directly.</p></div>
+            <div className="step-card"><div className="step-num">2</div><div className="step-icon"><BoltIcon size={22} /></div><h3 className="step-title">Instant AI Transcription</h3><p className="step-desc">FastCaption generates word-level timestamps in seconds. Review and download.</p></div>
+            <div className="step-card"><div className="step-num">3</div><div className="step-icon"><FilmIcon size={22} /></div><h3 className="step-title">Import SRT into Premiere</h3><p className="step-desc">Import the SRT file into Premiere Pro with aligned phrasing ready to place on timeline.</p></div>
           </div>
         </div>
       </section>
@@ -77,9 +77,9 @@ export default function PremiereProAlternativePage() {
       <section className="landing-section" style={{ paddingBottom: 88 }}>
         <div className="container">
           <div className="cta-banner">
-            <h2 className="section-title">Subtitle <span className="hero-gradient">10x Faster</span> Than Premiere Pro</h2>
-            <p>Free to start. No subscription. Import SRT directly. ถูกกว่า Adobe!</p>
-            <Link href="/login" className="btn btn-primary btn-xl">🚀 Start Free Now →</Link>
+            <h2 className="section-title">Subtitle <span style={{ color: "var(--accent-light)" }}>10x Faster</span> Than Premiere Pro</h2>
+            <p>Free to start. No subscription. Import SRT directly.</p>
+            <Link href="/login" className="btn btn-primary btn-xl">Start Free Now</Link>
           </div>
         </div>
       </section>

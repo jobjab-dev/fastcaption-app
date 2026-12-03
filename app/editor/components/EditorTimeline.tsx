@@ -262,17 +262,18 @@ export function EditorTimeline({
                 width: `${Math.max(0.5, trimEndPct - trimStartPct)}%`,
                 top: 2,
                 bottom: 2,
-                background: "linear-gradient(90deg, rgba(30,58,95,0.85), rgba(14,116,144,0.75))",
-                border: "1px solid rgba(56,189,248,0.45)",
+                background: "rgba(56, 189, 248, 0.16)",
+                border: "1px solid rgba(56, 189, 248, 0.45)",
                 borderRadius: "4px",
                 display: "flex",
                 alignItems: "center",
                 paddingLeft: "8px",
-                fontSize: "0.65rem",
-                color: "#e0f2fe",
+                fontSize: "0.66rem",
+                fontWeight: 600,
+                color: "#bae6fd",
               }}
             >
-              🎬 Video Trim
+              Video Trim
               <div
                 title="Drag Trim Start"
                 onMouseDown={(e) => {
@@ -341,10 +342,10 @@ export function EditorTimeline({
                     height: "24px",
                     borderRadius: "4px",
                     background: isActive
-                      ? "linear-gradient(135deg, #f97316, #fb923c)"
+                      ? "var(--accent)"
                       : isSelected
-                        ? "rgba(249,115,22,0.55)"
-                        : "rgba(249,115,22,0.28)",
+                        ? "rgba(234,88,12,0.55)"
+                        : "rgba(234,88,12,0.28)",
                     border: isSelected ? "1px solid #fff" : "1px solid rgba(249,115,22,0.5)",
                     color: "#fff",
                     fontSize: "0.66rem",
