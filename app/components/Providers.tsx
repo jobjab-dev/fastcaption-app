@@ -1,12 +1,14 @@
 "use client";
 
 import { LocaleProvider } from "./LocaleProvider";
+import type { Locale } from "@/app/lib/i18n";
 
-// No session provider needed — Supabase Auth uses cookies managed by middleware
-export function Providers({ children }: { children: React.ReactNode }) {
-  return (
-    <LocaleProvider>
-      {children}
-    </LocaleProvider>
-  );
+export function Providers({
+  children,
+  initialLocale = "en",
+}: {
+  children: React.ReactNode;
+  initialLocale?: Locale;
+}) {
+  return <LocaleProvider initialLocale={initialLocale}>{children}</LocaleProvider>;
 }

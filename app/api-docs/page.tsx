@@ -48,14 +48,11 @@ function CodeBlock({
 
 /* ── Data ── */
 const transcribeParams = [
-  { name: "audio", type: "File", required: true, desc: "Audio or video file (MP3, WAV, M4A, MP4, etc.). Max 50MB." },
+  { name: "audio", type: "File", required: true, desc: "Audio or video file (MP3, WAV, M4A, MP4, etc.). Direct upload limited by Vercel 4.5MB body size; use /api/v1/upload + /api/v1/transcribe-url for files up to 50MB." },
   { name: "language", type: "string", required: false, desc: 'Language code, e.g. "th", "en", "ja", "ko", "zh". Default: "th"' },
   { name: "mode", type: "string", required: false, desc: '"transcribe" (default) or "align" — align requires scriptText' },
   { name: "scriptText", type: "string", required: false, desc: "Your own transcript text. Required when mode is \"align\"" },
   { name: "timestampMode", type: "string", required: false, desc: '"chunk" (default) or "word" — word-level timestamps' },
-  { name: "assMaxChars", type: "number", required: false, desc: "Max characters per subtitle line. Default: 24" },
-  { name: "assMode", type: "string", required: false, desc: '"smart" (default), "pause", or "word" — subtitle splitting mode' },
-  { name: "assOrientation", type: "string", required: false, desc: '"portrait" (default) or "landscape"' },
 ];
 
 const assParams = [
@@ -107,8 +104,9 @@ print(result["result"]["segments"])`,
   },
   {
     label: "JavaScript",
-    code: `const form = new FormData();
-form.append("audio", fs.createReadStream("./my-audio.mp3"));
+    code: `const fileInput = document.querySelector('input[type="file"]');
+const form = new FormData();
+form.append("audio", fileInput.files[0]);
 form.append("language", "th");
 form.append("timestampMode", "word");
 
@@ -461,6 +459,32 @@ export default function ApiDocsPage() {
                     <span className="dot error" /> Error Response (402)
                   </div>
                   <CodeBlock tabs={[{ label: "JSON", code: errorResponse }]} />
+                </div>
+              </div>
+
+              {/* Large File Upload + Transcribe URL */}
+              <div className="endpoint-card" id="transcribe-url">
+                <div className="endpoint-header">
+                  <span className="endpoint-method post">POST</span>
+                  <span className="endpoint-path">/api/v1/upload &amp; /api/v1/transcribe-url</span>
+                  <span className="endpoint-badge credits">Up to 50MB</span>
+                </div>
+                <div className="endpoint-body">
+                  <p className="endpoint-desc">
+                    For audio or video files larger than 4.5MB, request a presigned upload URL from{" "}
+                    <code className="api-inline-code">POST /api/v1/upload</code>, upload directly to storage via PUT,
+                    then call <code className="api-inline-code">POST /api/v1/transcribe-url</code> with{" "}
+                    <code className="api-inline-code">{`{ storagePath, language }`}</code> or a public HTTPS{" "}
+                    <code className="api-inline-code">audioUrl</code>.
+                  </p>
+                  <CodeBlock
+                    tabs={[
+                      {
+                        label: "cURL",
+                        code: `# 1. Get presigned upload URL\ncurl -X POST https://fastcaption.app/api/v1/upload \\\n  -H "Authorization: Bearer fc-YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"fileName":"podcast.mp3"}'\n\n# 2. PUT file to uploadUrl, then transcribe\ncurl -X POST https://fastcaption.app/api/v1/transcribe-url \\\n  -H "Authorization: Bearer fc-YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"storagePath":"<storagePath>","language":"th"}'`,
+                      },
+                    ]}
+                  />
                 </div>
               </div>
 

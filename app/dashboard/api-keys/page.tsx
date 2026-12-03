@@ -106,7 +106,7 @@ export default function ApiKeysPage() {
           <div className="card" style={{ marginBottom: "24px", borderColor: "var(--accent)", backgroundColor: "rgba(255, 77, 77, 0.05)" }}>
             <h3 style={{ color: "var(--accent)", marginBottom: "8px" }}>🎉 API Key Created</h3>
             <p style={{ color: "var(--text-secondary)", marginBottom: "16px" }}>
-              Please copy this key and save it somewhere safe. For security reasons, <strong>you won't be able to see it again!</strong>
+              Please copy this key and save it somewhere safe. For security reasons, <strong>you won&apos;t be able to see it again!</strong>
             </p>
             <div style={{ display: "flex", gap: "8px" }}>
               <input 
@@ -157,7 +157,7 @@ export default function ApiKeysPage() {
           <p>Loading...</p>
         ) : keys.length === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "32px" }}>
-            <p style={{ color: "var(--text-secondary)" }}>You don't have any API keys yet.</p>
+            <p style={{ color: "var(--text-secondary)" }}>You don&apos;t have any API keys yet.</p>
           </div>
         ) : (
           <div className="card" style={{ padding: 0, overflow: "hidden" }}>

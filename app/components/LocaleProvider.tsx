@@ -17,38 +17,23 @@ const LocaleContext = createContext<LocaleContextType>({
   isThai: false,
 });
 
-export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    // Detect locale on mount
-    // Priority: saved preference → geo cookie (from IP) → browser language
-    const saved = localStorage.getItem("fastcaption-locale");
-    if (saved === "th" || saved === "en") {
-      setLocaleState(saved);
-    } else {
-      // Check geo-locale cookie set by middleware (based on IP country)
-      const geoCookie = document.cookie
-        .split("; ")
-        .find((c) => c.startsWith("geo-locale="))
-        ?.split("=")[1];
-      if (geoCookie === "th" || geoCookie === "en") {
-        setLocaleState(geoCookie);
-      } else {
-        const detected = navigator.language.startsWith("th") ? "th" : "en";
-        setLocaleState(detected);
-      }
-    }
-    setMounted(true);
-  }, []);
+export function LocaleProvider({
+  children,
+  initialLocale = "en",
+}: {
+  children: ReactNode;
+  initialLocale?: Locale;
+}) {
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
-    localStorage.setItem("fastcaption-locale", l);
-    // Set cookie for server-side locale detection (Dashboard, etc.)
+    try {
+      localStorage.setItem("fastcaption-locale", l);
+    } catch {
+      // ignore storage errors
+    }
     document.cookie = `fastcaption-locale=${l};path=/;max-age=31536000;SameSite=Lax`;
-    // Update html lang attribute
     document.documentElement.lang = l;
   }, []);
 
@@ -61,12 +46,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     [locale]
   );
 
-  // Update html lang on locale change
   useEffect(() => {
-    if (mounted) {
-      document.documentElement.lang = locale;
-    }
-  }, [locale, mounted]);
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   return (
     <LocaleContext.Provider value={{ locale, setLocale, t, isThai: locale === "th" }}>

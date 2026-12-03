@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/app/lib/auth-helpers";
 import { prisma } from "@/app/lib/db";
-import { calculateCredits, deductCredits, getUserCredits } from "@/app/lib/credits";
+import {
+  addCredits,
+  calculateCredits,
+  deductCredits,
+  getUserCredits,
+} from "@/app/lib/credits";
 import { estimateAudioDuration, runTranscription, runAlignment } from "@/app/lib/worker";
 import { createSupabaseAdmin } from "@/app/lib/supabase/admin";
+import { validateStoragePath } from "@/app/lib/security";
 
-// Max file size: 50MB
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
@@ -14,111 +19,154 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const supabase = createSupabaseAdmin();
+  if (!supabase) {
+    return NextResponse.json({ error: "Storage not configured" }, { status: 500 });
+  }
+
+  let validatedPath: string | null = null;
+  let jobId: string | null = null;
+  let creditsDeducted = 0;
+
   try {
-    // Client uploads file directly to Supabase Storage, then sends metadata here
     const body = await request.json();
-    const { storagePath, fileName, fileSize, fileType, language = "th", mode = "transcribe", scriptText = "", timestampMode = "chunk" } = body as {
+    const {
+      storagePath,
+      fileName,
+      fileType = "audio/mpeg",
+      language = "th",
+      mode = "transcribe",
+      scriptText = "",
+      timestampMode = "chunk",
+    } = body as {
       storagePath: string;
       fileName: string;
-      fileSize: number;
-      fileType: string;
+      fileType?: string;
       language?: string;
       mode?: string;
       scriptText?: string;
       timestampMode?: "chunk" | "word";
     };
 
-    if (!storagePath || !fileName || !fileSize) {
-      return NextResponse.json({ error: "Missing required fields: storagePath, fileName, fileSize" }, { status: 400 });
+    if (!storagePath || !fileName) {
+      return NextResponse.json(
+        { error: "Missing required fields: storagePath, fileName" },
+        { status: 400 }
+      );
     }
+
+    if (!validateStoragePath(storagePath, [`web-uploads/${user.id}/`])) {
+      return NextResponse.json({ error: "Forbidden storage path" }, { status: 403 });
+    }
+    validatedPath = storagePath;
 
     if (mode === "align" && !scriptText.trim()) {
-      return NextResponse.json({ error: "Script text is required for align mode" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Script text is required for align mode" },
+        { status: 400 }
+      );
     }
 
-    if (fileSize > MAX_FILE_SIZE) {
+    const { data: signedUrlData, error: signedUrlError } = await supabase.storage
+      .from("audio-uploads")
+      .createSignedUrl(validatedPath, 3600);
+
+    if (signedUrlError || !signedUrlData?.signedUrl) {
+      return NextResponse.json(
+        { error: "Uploaded file not found or inaccessible" },
+        { status: 400 }
+      );
+    }
+
+    const audioUrl = signedUrlData.signedUrl;
+
+    // Measure actual object size from Supabase Storage (never trust client fileSize)
+    const headResp = await fetch(audioUrl, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!headResp.ok) {
+      return NextResponse.json(
+        { error: "Failed to inspect uploaded audio" },
+        { status: 400 }
+      );
+    }
+
+    const actualSize = parseInt(headResp.headers.get("content-length") || "0", 10);
+    const actualType = headResp.headers.get("content-type") || fileType || "audio/mpeg";
+
+    if (!Number.isFinite(actualSize) || actualSize <= 0) {
+      return NextResponse.json(
+        { error: "Uploaded file is empty or unreadable" },
+        { status: 400 }
+      );
+    }
+
+    if (actualSize > MAX_FILE_SIZE) {
+      await supabase.storage.from("audio-uploads").remove([validatedPath]).catch(() => {});
       return NextResponse.json({ error: "ไฟล์ใหญ่เกิน 50MB" }, { status: 400 });
     }
 
-    // Estimate audio duration from file size
-    const durationSec = estimateAudioDuration(fileSize, fileType || "audio/mpeg");
-
-    // Calculate credits needed
+    const durationSec = estimateAudioDuration(actualSize, actualType);
     const creditsNeeded = calculateCredits(durationSec);
-
-    // Check balance
     const balance = await getUserCredits(user.id);
+
     if (balance < creditsNeeded) {
-      return NextResponse.json({
-        error: "Insufficient credits",
-        creditsNeeded,
-        balance,
-        durationSec: Math.round(durationSec),
-      }, { status: 402 });
+      await supabase.storage.from("audio-uploads").remove([validatedPath]).catch(() => {});
+      return NextResponse.json(
+        {
+          error: "Insufficient credits",
+          creditsNeeded,
+          balance,
+          durationSec: Math.round(durationSec),
+        },
+        { status: 402 }
+      );
     }
 
-    // Get Supabase admin client to create signed URL
-    const supabase = createSupabaseAdmin();
-    if (!supabase) {
-      return NextResponse.json({ error: "Storage not configured" }, { status: 500 });
-    }
-
-    // Move file from client-uploaded path to user-scoped path
-    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const timestamp = Date.now();
-    const userStoragePath = `${user.id}/${timestamp}_${safeName}`;
-
-    const { error: moveError } = await supabase.storage
-      .from("audio-uploads")
-      .move(storagePath, userStoragePath);
-
-    if (moveError) {
-      console.error("[transcribe] Failed to move file:", moveError);
-      // Try to use the original path if move fails (e.g., RLS issue)
-      // Fall through — we'll use whichever path works for the signed URL
-    }
-
-    const finalPath = moveError ? storagePath : userStoragePath;
-
-    // Get signed URL for Replicate to access the file
-    const { data: signedUrlData, error: signedUrlError } = await supabase.storage
-      .from("audio-uploads")
-      .createSignedUrl(finalPath, 3600); // 1 hour expiry
-
-    if (signedUrlError || !signedUrlData?.signedUrl) {
-      console.error("[transcribe] Failed to create signed URL:", signedUrlError);
-      return NextResponse.json({ error: "Failed to create file access URL" }, { status: 500 });
-    }
-
-    // Create job record
     const job = await prisma.job.create({
       data: {
         userId: user.id,
         fileName,
-        fileSize,
+        fileSize: actualSize,
         durationSec,
         creditsUsed: creditsNeeded,
         language,
         status: "processing",
-        storagePath: finalPath,
+        storagePath: validatedPath,
         source: "web",
       },
     });
+    jobId = job.id;
 
-    // Deduct credits
     const deducted = await deductCredits(user.id, creditsNeeded, job.id, fileName);
     if (!deducted) {
-      await prisma.job.update({ where: { id: job.id }, data: { status: "failed", errorMessage: "Credit deduction failed" } });
-      await supabase.storage.from("audio-uploads").remove([finalPath]);
-      return NextResponse.json({ error: "Credit deduction failed", creditsNeeded, balance }, { status: 402 });
+      await prisma.job.update({
+        where: { id: job.id },
+        data: { status: "failed", errorMessage: "Insufficient credits" },
+      });
+      await supabase.storage.from("audio-uploads").remove([validatedPath]).catch(() => {});
+      return NextResponse.json(
+        { error: "Insufficient credits", creditsNeeded, balance },
+        { status: 402 }
+      );
     }
+    creditsDeducted = creditsNeeded;
 
-    // Run transcription (within this request — Vercel Pro allows 60s)
-    const audioUrl = signedUrlData.signedUrl;
-
-    const processResult = mode === "align"
-      ? await runAlignment(audioUrl, scriptText, { language, timestampMode })
-      : await runTranscription(audioUrl, { language, timestampMode });
+    const processResult =
+      mode === "align"
+        ? await runAlignment(audioUrl, scriptText, {
+            language,
+            timestampMode,
+            durationHint: durationSec,
+            abortSignal: request.signal,
+          })
+        : await runTranscription(audioUrl, {
+            language,
+            timestampMode,
+            durationHint: durationSec,
+            abortSignal: request.signal,
+          });
 
     if (processResult.success && processResult.resultJson) {
       const finalResultJson = processResult.resultJson;
@@ -132,45 +180,71 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Save result.json to permanent storage (fire and forget)
-      if (supabase) {
-        const outputPath = `${user.id}/${job.id}/result.json`;
-        supabase.storage
-          .from("subtitle-outputs")
-          .upload(outputPath, new Blob([finalResultJson], { type: "application/json" }), {
-            contentType: "application/json",
-            upsert: true,
-          })
-          .catch(() => {});
-      }
-    } else {
-      // Refund credits on failure
-      const { addCredits } = await import("@/app/lib/credits");
-      await addCredits(user.id, creditsNeeded, "refund", `Refund: ${fileName} (failed)`);
-      await prisma.job.update({
-        where: { id: job.id },
-        data: {
-          status: "failed",
-          errorMessage: processResult.error || "Unknown error",
-          completedAt: new Date(),
-        },
+      const outputPath = `${user.id}/${job.id}/result.json`;
+      supabase.storage
+        .from("subtitle-outputs")
+        .upload(
+          outputPath,
+          new Blob([finalResultJson], { type: "application/json" }),
+          { contentType: "application/json", upsert: true }
+        )
+        .catch(() => {});
+
+      const balanceAfter = await getUserCredits(user.id);
+      return NextResponse.json({
+        jobId: job.id,
+        status: "done",
+        creditsUsed: creditsNeeded,
+        durationSec: Math.round(durationSec),
+        balanceAfter,
       });
     }
 
-    // Clean up uploaded audio from storage
-    await supabase.storage.from("audio-uploads").remove([finalPath]).catch(() => {});
+    // Refund credits on worker failure
+    await addCredits(user.id, creditsNeeded, "refund", `Refund: ${fileName} (failed)`);
+    creditsDeducted = 0;
 
+    await prisma.job.update({
+      where: { id: job.id },
+      data: {
+        status: "failed",
+        errorMessage: processResult.error || "Unknown error",
+        completedAt: new Date(),
+      },
+    });
+
+    const balanceAfter = await getUserCredits(user.id);
     return NextResponse.json({
       jobId: job.id,
-      status: processResult.success ? "done" : "failed",
-      creditsUsed: creditsNeeded,
+      status: "failed",
+      creditsUsed: 0,
       durationSec: Math.round(durationSec),
-      balanceAfter: balance - creditsNeeded,
-      error: processResult.success ? undefined : processResult.error,
+      balanceAfter,
+      error: processResult.error || "Transcription failed",
     });
   } catch (error) {
     console.error("Transcription error:", error);
+    if (creditsDeducted > 0) {
+      await addCredits(user.id, creditsDeducted, "refund", "Refund: unexpected server error").catch(
+        () => {}
+      );
+    }
+    if (jobId) {
+      await prisma.job
+        .update({
+          where: { id: jobId },
+          data: {
+            status: "failed",
+            errorMessage: "Internal server error",
+            completedAt: new Date(),
+          },
+        })
+        .catch(() => {});
+    }
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  } finally {
+    if (validatedPath) {
+      await supabase.storage.from("audio-uploads").remove([validatedPath]).catch(() => {});
+    }
   }
 }
-

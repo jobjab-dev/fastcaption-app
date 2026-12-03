@@ -10,10 +10,12 @@ export const translations: Record<Locale, Record<string, string>> = {
     // ── Navbar / Layout ──
     "nav.home": "Home",
     "nav.transcribe": "Transcribe",
+    "nav.editor": "Studio",
     "nav.dashboard": "Dashboard",
     "nav.pricing": "Pricing",
+    "nav.api": "API",
     "nav.affiliate": "Affiliate",
-    "nav.login": "Login",
+    "nav.login": "Sign In",
     "nav.signOut": "Sign Out",
 
     // ── Home ──
@@ -102,6 +104,8 @@ export const translations: Record<Locale, Record<string, string>> = {
     "dash.startTranscribe": "start transcribing",
     "dash.recentTx": "💰 Recent Transactions",
     "dash.noTx": "No transactions yet",
+    "dash.apiKeys": "🔑 Manage API Keys",
+    "dash.openEditor": "✂️ Open Subtitle Studio",
     "dash.colDesc": "Description",
     "dash.colCredits": "Credits",
     "dash.colDate": "Date",
@@ -151,7 +155,6 @@ export const translations: Record<Locale, Record<string, string>> = {
     "tx.unsupported": "❌ File type {ext} not supported — use audio/video files only",
     "tx.creditsLow": "❌ Insufficient credits — need {needed} credits (balance: {balance})",
     "tx.processing": "⏳ Processing... ({sec}s, using {credits} credits)",
-    "tx.success": "✅ Done! Used {credits} credits (remaining: {balance})",
     "tx.failed": "❌ Failed: {error}\n\n💰 Credits refunded",
     "tx.assTitle": "🎬 ASS Subtitle Generator",
     "tx.assDesc": "Convert transcription result to styled subtitle file",
@@ -247,11 +250,13 @@ export const translations: Record<Locale, Record<string, string>> = {
 
   th: {
     // ── Navbar / Layout ──
-    "nav.home": "Home",
-    "nav.transcribe": "Transcribe",
-    "nav.dashboard": "Dashboard",
-    "nav.pricing": "Pricing",
-    "nav.affiliate": "Affiliate",
+    "nav.home": "หน้าแรก",
+    "nav.transcribe": "ถอดเสียง",
+    "nav.editor": "ตัดต่อ",
+    "nav.dashboard": "แดชบอร์ด",
+    "nav.pricing": "ราคา",
+    "nav.api": "API",
+    "nav.affiliate": "พันธมิตร",
     "nav.login": "เข้าสู่ระบบ",
     "nav.signOut": "ออกจากระบบ",
 
@@ -341,6 +346,8 @@ export const translations: Record<Locale, Record<string, string>> = {
     "dash.startTranscribe": "เริ่ม transcribe",
     "dash.recentTx": "💰 ธุรกรรมล่าสุด",
     "dash.noTx": "ยังไม่มีธุรกรรม",
+    "dash.apiKeys": "🔑 จัดการ API Keys",
+    "dash.openEditor": "✂️ เปิดหน้าตัดต่อซับ",
     "dash.colDesc": "รายการ",
     "dash.colCredits": "Credits",
     "dash.colDate": "วันที่",
@@ -390,7 +397,6 @@ export const translations: Record<Locale, Record<string, string>> = {
     "tx.unsupported": "❌ ไฟล์ {ext} ไม่รองรับ — ใช้ไฟล์เสียง/วิดีโอเท่านั้น",
     "tx.creditsLow": "❌ Credits ไม่พอ — ต้องใช้ {needed} credits (คงเหลือ {balance})",
     "tx.processing": "⏳ กำลัง transcribe... ({sec} วินาที, ใช้ {credits} credits)",
-    "tx.success": "✅ สำเร็จ! ใช้ {credits} credits (คงเหลือ {balance})",
     "tx.failed": "❌ ล้มเหลว: {error}\n\n💰 Credits ได้คืนแล้ว",
     "tx.assTitle": "🎬 ASS Subtitle Generator",
     "tx.assDesc": "แปลงผลการ transcribe เป็นไฟล์ซับไทเทิลสไตล์ TikTok",

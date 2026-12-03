@@ -1,19 +1,17 @@
 import { prisma } from "./db";
-import { addCredits } from "./credits";
 import crypto from "crypto";
 
-const COMMISSION_RATE = 0.20; // 20%
+const COMMISSION_RATE = 0.2; // 20%
 const COOKIE_DURATION_DAYS = 30;
 
-/** Generate a unique referral code like "FC-a1b2c3" */
+/** Generate a unique referral code like "FC-a1b2c3d4" */
 function generateCode(): string {
-  const hex = crypto.randomBytes(4).toString("hex"); // 8 chars
+  const hex = crypto.randomBytes(4).toString("hex");
   return `FC-${hex}`;
 }
 
 /** Activate affiliate status for a user and create a referral code */
 export async function activateAffiliate(userId: string) {
-  // Check if already activated
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { affiliateStatus: true, referralCode: true },
@@ -24,14 +22,11 @@ export async function activateAffiliate(userId: string) {
     return { code: user.referralCode, status: "already_active" };
   }
 
-  // Generate unique code (retry if collision)
   let code = generateCode();
-  let attempts = 0;
-  while (attempts < 5) {
+  for (let attempts = 0; attempts < 5; attempts++) {
     const exists = await prisma.user.findUnique({ where: { referralCode: code } });
     if (!exists) break;
     code = generateCode();
-    attempts++;
   }
 
   const updated = await prisma.user.update({
@@ -52,7 +47,6 @@ export async function trackClick(
   ip?: string | null,
   userAgent?: string | null
 ) {
-  // Verify the code exists
   const affiliate = await prisma.user.findUnique({
     where: { referralCode: code },
     select: { id: true, affiliateStatus: true },
@@ -75,40 +69,44 @@ export async function trackClick(
 
 /** Bind a referrer to a new user during signup */
 export async function bindReferral(newUserId: string, referralCode: string) {
-  // Find the affiliate
   const affiliate = await prisma.user.findUnique({
-    where: { referralCode: referralCode },
+    where: { referralCode },
     select: { id: true, affiliateStatus: true },
   });
 
   if (!affiliate || affiliate.affiliateStatus !== "active") return false;
-
-  // Prevent self-referral
   if (affiliate.id === newUserId) return false;
 
-  // Bind
   await prisma.user.update({
     where: { id: newUserId },
     data: { referredBy: affiliate.id },
   });
 
-  // Update click conversion
-  await prisma.affiliateClick.updateMany({
+  const latestClick = await prisma.affiliateClick.findFirst({
     where: { code: referralCode, convertedUserId: null },
-    data: { convertedUserId: newUserId },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
   });
+  if (latestClick) {
+    await prisma.affiliateClick.update({
+      where: { id: latestClick.id },
+      data: { convertedUserId: newUserId },
+    });
+  }
 
   return true;
 }
 
-/** Create a commission for the affiliate when a referred user purchases credits.
- *  Pays 20% of purchased credits instantly to the affiliate's account. */
+/**
+ * Create a commission for the affiliate when a referred user purchases credits.
+ * Creates the Commission row first inside the same atomic transaction as the
+ * credit grant so webhook retries or concurrency cannot double-pay.
+ */
 export async function createCommission(
   referredUserId: string,
   transactionId: string,
   purchasedCredits: number
 ) {
-  // Find the affiliate who referred this user
   const user = await prisma.user.findUnique({
     where: { id: referredUserId },
     select: { referredBy: true },
@@ -116,7 +114,6 @@ export async function createCommission(
 
   if (!user?.referredBy) return null;
 
-  // Verify the affiliate is still active
   const affiliate = await prisma.user.findUnique({
     where: { id: user.referredBy },
     select: { id: true, affiliateStatus: true },
@@ -125,32 +122,43 @@ export async function createCommission(
   if (!affiliate || affiliate.affiliateStatus !== "active") return null;
 
   const commissionCredits = Math.round(purchasedCredits * COMMISSION_RATE);
+  if (commissionCredits <= 0) return null;
 
-  // Add credits to affiliate's account immediately
-  await addCredits(
-    affiliate.id,
-    commissionCredits,
-    "affiliate_commission",
-    `🤝 Affiliate commission: +${commissionCredits.toLocaleString()} credits (${Math.round(COMMISSION_RATE * 100)}% of ${purchasedCredits.toLocaleString()})`,
-  );
-
-  // Record the commission for tracking (already paid)
-  // Uses unique transactionId to prevent duplicate commissions on webhook retries
   try {
-    const commission = await prisma.commission.create({
-      data: {
-        affiliateId: affiliate.id,
-        referredUserId,
-        transactionId,
-        amountThb: commissionCredits, // repurposed: stores credits earned
-        status: "paid", // instant payout
-      },
+    const commission = await prisma.$transaction(async (tx) => {
+      // Unique constraint on Commission.transactionId guards against double-payout
+      const created = await tx.commission.create({
+        data: {
+          affiliateId: affiliate.id,
+          referredUserId,
+          transactionId,
+          amountThb: commissionCredits,
+          status: "paid",
+        },
+      });
+
+      await tx.user.update({
+        where: { id: affiliate.id },
+        data: { credits: { increment: commissionCredits } },
+      });
+
+      await tx.transaction.create({
+        data: {
+          userId: affiliate.id,
+          type: "affiliate_commission",
+          credits: commissionCredits,
+          description: `🤝 Affiliate commission: +${commissionCredits.toLocaleString()} credits (${Math.round(COMMISSION_RATE * 100)}% of ${purchasedCredits.toLocaleString()})`,
+          stripeId: `aff_${transactionId}`,
+        },
+      });
+
+      return created;
     });
+
     return commission;
   } catch (err: unknown) {
     const prismaErr = err as { code?: string };
     if (prismaErr.code === "P2002") {
-      // Duplicate transactionId — commission already created (webhook retry)
       console.log(`[affiliate] Duplicate commission skipped for tx ${transactionId}`);
       return null;
     }
@@ -172,40 +180,32 @@ export async function getAffiliateStats(userId: string) {
     return null;
   }
 
-  const [
-    totalClicks,
-    totalReferrals,
-    commissions,
-    recentCommissions,
-  ] = await Promise.all([
-    // Total clicks
-    prisma.affiliateClick.count({
-      where: { code: user.referralCode },
-    }),
-    // Total converted referrals
-    prisma.user.count({
-      where: { referredBy: userId },
-    }),
-    // All commissions (amountThb field stores credits earned)
-    prisma.commission.aggregate({
-      where: { affiliateId: userId },
-      _sum: { amountThb: true },
-      _count: true,
-    }),
-    // Recent commissions
-    prisma.commission.findMany({
-      where: { affiliateId: userId },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      select: {
-        id: true,
-        amountThb: true, // stores credits earned
-        status: true,
-        createdAt: true,
-        referredUserId: true,
-      },
-    }),
-  ]);
+  const [totalClicks, totalReferrals, commissions, recentCommissions] =
+    await Promise.all([
+      prisma.affiliateClick.count({
+        where: { code: user.referralCode },
+      }),
+      prisma.user.count({
+        where: { referredBy: userId },
+      }),
+      prisma.commission.aggregate({
+        where: { affiliateId: userId },
+        _sum: { amountThb: true },
+        _count: true,
+      }),
+      prisma.commission.findMany({
+        where: { affiliateId: userId },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: {
+          id: true,
+          amountThb: true,
+          status: true,
+          createdAt: true,
+          referredUserId: true,
+        },
+      }),
+    ]);
 
   return {
     referralCode: user.referralCode,

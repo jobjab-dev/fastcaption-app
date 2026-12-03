@@ -64,7 +64,9 @@ async function callGeminiWithRetry(
           config: {
             temperature: 0.1,
             maxOutputTokens: 8192,
-            thinkingConfig: { thinkingBudget: 0 },
+            ...(model.startsWith("gemini-2.5")
+              ? { thinkingConfig: { thinkingBudget: 0 } }
+              : {}),
             ...(opts.jsonResponse ? { responseMimeType: "application/json" as const } : {}),
           },
         });
@@ -396,10 +398,14 @@ If no corrections needed, respond: {}`;
     }
   }
 
-  // Rebuild segment-level text from corrected words
+  // Rebuild segment-level text from corrected words (preserving spaces for space-delimited scripts)
+  const isSpaceLang = !new Set(["th", "zh", "ja"]).has(language.toLowerCase());
   for (const seg of data.segments) {
     if (seg.words?.length) {
-      seg.text = seg.words.map(w => w.word).join("");
+      seg.text = seg.words
+        .map((w) => w.word.trim())
+        .filter(Boolean)
+        .join(isSpaceLang ? " " : "");
     }
   }
 

@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
       surchargePercent: price.surchargePercent,
       isTHB: price.isTHB,
       cryptoPriceUsd: pkg.discountUsd.toFixed(2),
+      originalUsdPrice: pkg.priceUsd.toFixed(2),
       // Discount prices for Crypto / Thai Banking
       discountPrice: isTHB
         ? pkg.discountThb.toLocaleString()

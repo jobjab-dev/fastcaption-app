@@ -1,0 +1,360 @@
+"use client";
+
+import { useState } from "react";
+import { resolveCaptionWords, wrapCaptionTokens } from "../video-export";
+import { formatTimecode } from "../subtitle-io";
+import type { CaptionItem, CaptionStyle, TrimRange } from "../types";
+
+interface EditorCanvasProps {
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  videoUrl: string | null;
+  activeCaption: CaptionItem | null;
+  currentTime: number;
+  duration: number;
+  playing: boolean;
+  playbackRate: number;
+  muted: boolean;
+  trim: TrimRange;
+  style: CaptionStyle;
+  aspect: "auto" | "portrait" | "landscape";
+  isThai: boolean;
+  onAspectChange: (a: "auto" | "portrait" | "landscape") => void;
+  onRateChange: (r: number) => void;
+  onToggleMute: () => void;
+  onTogglePlay: () => void;
+  onStep: (deltaSec: number) => void;
+  onDropVideo: (file: File) => void;
+  onPickVideo: () => void;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length !== 6) return `rgba(0,0,0,${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+export function EditorCanvas({
+  videoRef,
+  videoUrl,
+  activeCaption,
+  currentTime,
+  duration,
+  playing,
+  playbackRate,
+  muted,
+  trim,
+  style,
+  aspect,
+  isThai,
+  onAspectChange,
+  onRateChange,
+  onToggleMute,
+  onTogglePlay,
+  onStep,
+  onDropVideo,
+  onPickVideo,
+}: EditorCanvasProps) {
+  const [dragOver, setDragOver] = useState(false);
+
+  const lines = activeCaption
+    ? wrapCaptionTokens(resolveCaptionWords(activeCaption), style.maxCharsPerLine)
+    : [];
+
+  const stageAspectStyle: React.CSSProperties =
+    aspect === "portrait"
+      ? { aspectRatio: "9 / 16", height: "100%", maxHeight: "100%", width: "auto" }
+      : aspect === "landscape"
+        ? { aspectRatio: "16 / 9", width: "100%", maxWidth: "100%", height: "auto" }
+        : { width: "100%", height: "100%" };
+
+  const previewFontPx = Math.max(14, Math.round(style.fontSize * 0.36));
+  const outlineShadow =
+    style.outlineWidth > 0
+      ? `-${style.outlineWidth}px -${style.outlineWidth}px 0 ${style.outlineColor}, ${style.outlineWidth}px -${style.outlineWidth}px 0 ${style.outlineColor}, -${style.outlineWidth}px ${style.outlineWidth}px 0 ${style.outlineColor}, ${style.outlineWidth}px ${style.outlineWidth}px 0 ${style.outlineColor}${style.shadowDepth > 0 ? `, 0 ${style.shadowDepth * 2}px ${style.shadowDepth * 3}px rgba(0,0,0,0.85)` : ""}`
+      : style.shadowDepth > 0
+        ? `0 ${style.shadowDepth * 2}px ${style.shadowDepth * 3}px rgba(0,0,0,0.85)`
+        : "none";
+
+  const overlayPosStyle: React.CSSProperties =
+    style.position === "top"
+      ? { top: `${Math.min(40, Math.round(style.marginV * 0.14))}%`, transform: "translateY(0)" }
+      : style.position === "middle"
+        ? { top: "50%", transform: "translateY(-50%)" }
+        : { bottom: `${Math.min(40, Math.max(6, Math.round(style.marginV * 0.12)))}%`, transform: "translateY(0)" };
+
+  return (
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, background: "#07090f" }}>
+      {/* Top viewport bar */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "6px 12px",
+          borderBottom: "1px solid rgba(255,255,255,0.06)",
+          background: "#0b0e17",
+          gap: "8px",
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+          <span style={{ fontSize: "0.72rem", color: "#94a3b8", marginRight: "4px" }}>
+            {isThai ? "กรอบจอ:" : "Frame:"}
+          </span>
+          {(["auto", "portrait", "landscape"] as const).map((a) => (
+            <button
+              key={a}
+              onClick={() => onAspectChange(a)}
+              className={`studio-chip ${aspect === a ? "active" : ""}`}
+            >
+              {a === "auto" ? "Auto" : a === "portrait" ? "9:16" : "16:9"}
+            </button>
+          ))}
+        </div>
+        <div style={{ fontSize: "0.72rem", color: "#94a3b8", fontFamily: "monospace" }}>
+          Trim: {formatTimecode(trim.start)} – {formatTimecode(trim.end || duration)}
+        </div>
+      </div>
+
+      {/* Video Stage */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "12px",
+          overflow: "hidden",
+          position: "relative",
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          const f = e.dataTransfer.files?.[0];
+          if (f) onDropVideo(f);
+        }}
+      >
+        {videoUrl ? (
+          <div
+            style={{
+              ...stageAspectStyle,
+              maxHeight: "100%",
+              maxWidth: "100%",
+              position: "relative",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "#000",
+              borderRadius: "10px",
+              overflow: "hidden",
+              border: "1px solid rgba(255,255,255,0.08)",
+            }}
+            onClick={onTogglePlay}
+          >
+            <video
+              ref={videoRef}
+              src={videoUrl}
+              playsInline
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: aspect === "auto" ? "contain" : "cover",
+                display: "block",
+              }}
+            />
+            {activeCaption && lines.length > 0 && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: "6%",
+                  right: "6%",
+                  textAlign: "center",
+                  pointerEvents: "none",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  ...overlayPosStyle,
+                }}
+              >
+                <div
+                  style={{
+                    display: "inline-flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: "4px",
+                    padding: style.bgOpacity > 0 ? "6px 12px" : "0",
+                    borderRadius: "8px",
+                    background:
+                      style.bgOpacity > 0
+                        ? hexToRgba(style.bgColor, style.bgOpacity)
+                        : "transparent",
+                  }}
+                >
+                  {lines.map((line, li) => (
+                    <div
+                      key={li}
+                      style={{
+                        fontFamily: `"${style.fontName}", "Kanit", sans-serif`,
+                        fontSize: `${previewFontPx}px`,
+                        fontWeight: style.bold ? 700 : 500,
+                        fontStyle: style.italic ? "italic" : "normal",
+                        lineHeight: 1.28,
+                        display: "flex",
+                        flexWrap: "wrap",
+                        justifyContent: "center",
+                        gap: "0.22em",
+                      }}
+                    >
+                      {line.map((w, wi) => {
+                        const isCurr = currentTime >= w.start && currentTime <= w.end;
+                        const isSpoken = currentTime >= w.start;
+                        const wordColor =
+                          style.highlightMode === "word" && isCurr
+                            ? style.highlightColor
+                            : style.highlightMode === "karaoke" && isSpoken
+                              ? style.highlightColor
+                              : style.color;
+                        const boxBg =
+                          style.highlightMode === "box" && isCurr
+                            ? style.highlightColor
+                            : "transparent";
+
+                        return (
+                          <span
+                            key={wi}
+                            style={{
+                              color: wordColor,
+                              background: boxBg,
+                              padding: boxBg !== "transparent" ? "0 5px" : undefined,
+                              borderRadius: "5px",
+                              textShadow: outlineShadow,
+                            }}
+                          >
+                            {w.word}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onPickVideo}
+            style={{
+              width: "100%",
+              maxWidth: "460px",
+              padding: "40px 24px",
+              borderRadius: "14px",
+              border: `2px dashed ${dragOver ? "#f97316" : "rgba(255,255,255,0.14)"}`,
+              background: dragOver ? "rgba(249,115,22,0.08)" : "rgba(17,24,39,0.55)",
+              color: "#e2e8f0",
+              cursor: "pointer",
+              textAlign: "center",
+            }}
+          >
+            <div style={{ fontSize: "2.4rem", marginBottom: "10px" }}>🎬</div>
+            <div style={{ fontWeight: 700, fontSize: "1rem", marginBottom: "6px" }}>
+              {isThai ? "ลากไฟล์วิดีโอมาวาง หรือคลิกเพื่อเลือก" : "Drop a video file here or click to open"}
+            </div>
+            <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>
+              {isThai
+                ? "รองรับ MP4, MOV, WebM — หรือโหลดงานที่ถอดเสียงไว้จากด้านบน"
+                : "MP4, MOV, WebM supported — or load an existing job from the toolbar"}
+            </div>
+          </button>
+        )}
+      </div>
+
+      {/* Transport bar */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "6px 12px",
+          borderTop: "1px solid rgba(255,255,255,0.06)",
+          background: "#0b0e17",
+          gap: "8px",
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <button
+            type="button"
+            className="studio-btn"
+            onClick={() => onStep(-0.1)}
+            disabled={!videoUrl}
+            title="-0.1s"
+          >
+            -0.1s
+          </button>
+          <button
+            type="button"
+            className="studio-btn primary"
+            onClick={onTogglePlay}
+            disabled={!videoUrl}
+            style={{ minWidth: "74px" }}
+          >
+            {playing ? "⏸ Pause" : "▶ Play"}
+          </button>
+          <button
+            type="button"
+            className="studio-btn"
+            onClick={() => onStep(0.1)}
+            disabled={!videoUrl}
+            title="+0.1s"
+          >
+            +0.1s
+          </button>
+          <span
+            style={{
+              fontFamily: "monospace",
+              fontSize: "0.76rem",
+              color: "#cbd5e1",
+              marginLeft: "6px",
+            }}
+          >
+            {formatTimecode(currentTime)} / {formatTimecode(duration)}
+          </span>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <select
+            aria-label="Playback speed"
+            className="studio-select"
+            value={playbackRate}
+            onChange={(e) => onRateChange(parseFloat(e.target.value))}
+            style={{ width: "auto" }}
+          >
+            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => (
+              <option key={r} value={r}>
+                {r}x
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="studio-btn"
+            onClick={onToggleMute}
+            disabled={!videoUrl}
+          >
+            {muted ? "🔇" : "🔊"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

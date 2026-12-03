@@ -5,8 +5,13 @@ export async function createSupabaseServerClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   
-  if (!supabaseUrl || !supabaseKey || supabaseUrl.includes("your-project")) {
-    // Return a mock client during build or when env vars not set
+  if (
+    !supabaseUrl ||
+    !supabaseKey ||
+    supabaseUrl.includes("your-project") ||
+    supabaseKey.includes("your-")
+  ) {
+    // Return null during build or when env vars are unconfigured/placeholders
     return null;
   }
 

@@ -8,6 +8,7 @@
  */
 
 import { aiResegment } from "./gemini-segmenter";
+import { sanitizeAssString, validateAssColor } from "./security";
 
 // ============ Types ============
 
@@ -73,11 +74,10 @@ function isThaiChar(c: string): boolean {
   return c >= "\u0E00" && c <= "\u0E7F";
 }
 
-function isJapaneseChar(c: string): boolean {
+function isJapaneseKana(c: string): boolean {
   const cp = c.codePointAt(0)!;
   return (cp >= 0x3040 && cp <= 0x309F) || // Hiragana
-         (cp >= 0x30A0 && cp <= 0x30FF) || // Katakana
-         (cp >= 0x4E00 && cp <= 0x9FFF);   // CJK
+         (cp >= 0x30A0 && cp <= 0x30FF);   // Katakana
 }
 
 function isChineseChar(c: string): boolean {
@@ -88,25 +88,26 @@ function isChineseChar(c: string): boolean {
 
 /** Detect best locale for Intl.Segmenter from text content */
 function detectScriptLocale(text: string): string {
-  let thai = 0, ja = 0, zh = 0, total = 0;
+  let thai = 0, kana = 0, cjk = 0, total = 0;
   for (const c of text) {
     if (c.trim()) {
       total++;
       if (isThaiChar(c)) thai++;
-      else if (isJapaneseChar(c)) ja++;
-      else if (isChineseChar(c)) zh++;
+      else if (isJapaneseKana(c)) kana++;
+      else if (isChineseChar(c)) cjk++;
     }
   }
   if (total === 0) return "en";
   if (thai / total > 0.3) return "th";
-  if (ja / total > 0.3) return "ja";
-  if (zh / total > 0.3) return "zh";
+  // Presence of Hiragana/Katakana disambiguates Japanese from Chinese Hanzi
+  if (kana > 0) return "ja";
+  if (cjk / total > 0.3) return "zh";
   return "en";
 }
 
 /** Check if text uses a non-space-delimited script */
 function isNonSpaceScript(text: string): boolean {
-  return [...text].some(c => isThaiChar(c) || isJapaneseChar(c) || isChineseChar(c));
+  return [...text].some(c => isThaiChar(c) || isJapaneseKana(c) || isChineseChar(c));
 }
 
 /**
@@ -242,8 +243,8 @@ function capsToCsNoDrop(caps: Caption[]): CaptionCS[] {
 }
 
 function escapeAssText(s: string): string {
-  s = s.replace(/,/g, "").replace(/，/g, "");
-  s = s.replace(/["""\u201C\u201D'''\u2018\u2019]/g, "");
+  // Replace newlines with spaces so Dialogue events cannot inject extra ASS lines/sections
+  s = s.replace(/[\r\n\0]+/g, " ");
   s = s.replace(/\{/g, "\\{").replace(/\}/g, "\\}");
   s = s.replace(/ {2,}/g, " ");
   return s.trim();
@@ -331,14 +332,14 @@ export function extractWords(data: WhisperData, lang?: string): ExtractedWord[] 
 
       if (segTextCharCount === 0) continue;
 
-      // Build per-character timestamp arrays from word tokens
+      // Build per-character timestamp arrays from word tokens (by Unicode code point)
       const charStarts: number[] = [];
       const charEnds: number[] = [];
       for (const w of wordsData) {
-        const chars = w.word || "";
+        const chars = [...(w.word || "")];
         const st = w.start || 0;
         const en = w.end || 0;
-        for (const _c of chars) {
+        for (let ci = 0; ci < chars.length; ci++) {
           charStarts.push(st);
           charEnds.push(en);
         }
@@ -368,7 +369,7 @@ export function extractWords(data: WhisperData, lang?: string): ExtractedWord[] 
       let textPos = 0;
 
       for (const word of segmentedWords) {
-        const wordLen = word.length;
+        const wordLen = [...word].length;
         const wordEndPos = textPos + wordLen;
 
         if (word.trim() && textPos < segTextCharCount && wordEndPos <= segTextCharCount) {
@@ -452,7 +453,8 @@ export function extractWords(data: WhisperData, lang?: string): ExtractedWord[] 
         }
       }
 
-      for (const _c of chars) {
+      const charArr = [...chars];
+      for (let ci = 0; ci < charArr.length; ci++) {
         charStarts.push(st);
         charEnds.push(en);
       }
@@ -483,7 +485,7 @@ export function extractWords(data: WhisperData, lang?: string): ExtractedWord[] 
     let pos = 0;
 
     for (const word of segmentedWords) {
-      const wordLen = word.length;
+      const wordLen = [...word].length;
       const endPos = pos + wordLen;
 
       if (word.trim() && pos < charStarts.length && endPos <= charStarts.length) {
@@ -559,14 +561,16 @@ function mergeOrphanCaptions(caps: Caption[], maxChars: number): Caption[] {
   for (const cap of caps) {
     const text = cap[2].trim();
     const wordCount = text.split(/\s+/).length;
-    // Orphan = 1-2 words AND short text
+    // Orphan = 1-2 words AND short text, separated by <= 0.5s silence
     if (merged.length > 0 && wordCount <= 2 && text.length <= 12) {
       const prev = merged[merged.length - 1];
-      const combinedText = prev[2] + " " + text;
-      // Merge if combined length is reasonable (up to 1.3x maxChars)
-      if (combinedText.length <= maxChars * 1.3) {
-        merged[merged.length - 1] = [prev[0], cap[1], combinedText];
-        continue;
+      const gap = cap[0] - prev[1];
+      if (gap <= 0.5) {
+        const combinedText = normSpace(smartJoinWords([prev[2], text]));
+        if (combinedText.length <= maxChars * 1.3) {
+          merged[merged.length - 1] = [prev[0], cap[1], combinedText];
+          continue;
+        }
       }
     }
     merged.push([...cap] as Caption);
@@ -588,7 +592,7 @@ export function buildCaptionsByPause(
     if (!currIndices.length) return;
     const firstIdx = currIndices[0];
     const lastIdx = currIndices[currIndices.length - 1];
-    let currStart = words[firstIdx].start;
+    const currStart = words[firstIdx].start;
     let currEnd = words[lastIdx].end;
     const wordList = currIndices.map(i => words[i].word);
     const text = normSpace(smartJoinWords(wordList));
@@ -674,7 +678,7 @@ export async function buildCaptionsByPauseAI(
         // Fits within limit — use as-is
         const firstIdx = validIndices[0];
         const lastIdx = validIndices[validIndices.length - 1];
-        let currStart = words[firstIdx].start;
+        const currStart = words[firstIdx].start;
         let currEnd = words[lastIdx].end;
         if (currEnd - currStart < 0.01) currEnd = currStart + 0.01;
         if (fullText) caps.push([currStart, currEnd, fullText]);
@@ -686,7 +690,7 @@ export async function buildCaptionsByPauseAI(
           const subWords = sub.map(i => words[i].word);
           const subText = normSpace(smartJoinWords(subWords));
           if (subText) {
-            let st = words[sub[0]].start;
+            const st = words[sub[0]].start;
             let en = words[sub[sub.length - 1]].end;
             if (en - st < 0.01) en = st + 0.01;
             caps.push([st, en, subText]);
@@ -930,6 +934,12 @@ export async function generateAssContent(
   // Resolution based on orientation
   const [resX, resY] = orientation === "portrait" ? [1080, 1920] : [1920, 1080];
 
+  const safeStyleName = sanitizeAssString(styleName, "Default", 48);
+  const safeFontName = sanitizeAssString(fontName, "Arial", 64);
+  const safePrimaryColor = validateAssColor(primaryColor, "&H00FFFFFF");
+  const safeOutlineColor = validateAssColor(outlineColor, "&H00111111");
+  const safeBackColor = validateAssColor(backColor, "&H90000000");
+
   // Build ASS style line from options
   const boldFlag = bold ? -1 : 0;
   const italicFlag = italic ? -1 : 0;
@@ -943,7 +953,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: ${styleName},${fontName},${fontSize},${primaryColor},&H000000FF,${outlineColor},${backColor},${boldFlag},${italicFlag},0,0,100,100,0,0,1,${outlineWidth},${shadowDepth},${alignment},80,80,${marginV},1
+Style: ${safeStyleName},${safeFontName},${fontSize},${safePrimaryColor},&H000000FF,${safeOutlineColor},${safeBackColor},${boldFlag},${italicFlag},0,0,100,100,0,0,1,${outlineWidth},${shadowDepth},${alignment},80,80,${marginV},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -960,18 +970,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     // Insert \N line breaks if text exceeds one visual line
     if (text.length > maxCharsPerLine) {
-      const words = segmentWords(text, lang);
+      const words = segmentWords(text, lang).filter(w => w.trim().length > 0);
       const lines: string[] = [];
       let currentLine = "";
 
       for (const word of words) {
+        const cleanWord = word.trim();
         const testLine = currentLine
-          ? (isNonSpaceScript(currentLine) && isNonSpaceScript(word) ? currentLine + word : currentLine + " " + word)
-          : word;
+          ? (isNonSpaceScript(currentLine) && isNonSpaceScript(cleanWord)
+              ? currentLine + cleanWord
+              : currentLine + " " + cleanWord)
+          : cleanWord;
 
         if (currentLine && testLine.length > maxCharsPerLine) {
           lines.push(currentLine);
-          currentLine = word;
+          currentLine = cleanWord;
         } else {
           currentLine = testLine;
         }
@@ -981,7 +994,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       text = lines.join("\\N");
     }
 
-    content += `Dialogue: ${layer},${assTimestamp(stCs)},${assTimestamp(enCs)},${styleName},,0,0,0,,${text}\n`;
+    content += `Dialogue: ${layer},${assTimestamp(stCs)},${assTimestamp(enCs)},${safeStyleName},,0,0,0,,${text}\n`;
   }
 
   return { content, captionCount: capsCs.length };

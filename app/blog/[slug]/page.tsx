@@ -291,7 +291,7 @@ export default async function BlogPostPage({ params }: { params: Params }) {
               name: "FastCaption",
               url: "https://fastcaption.app",
             },
-          }),
+          }).replace(/</g, "\\u003c"),
         }}
       />
     </>

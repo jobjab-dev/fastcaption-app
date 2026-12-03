@@ -13,7 +13,7 @@ const faq = [
   { q: "Why should I use FastCaption instead of Premiere Pro's built-in captions?", a: "Premiere Pro's caption workflow is slow — transcribe, fix errors, style. FastCaption does it all in seconds with 95%+ accuracy and produces ready-to-use SRT and ASS files." },
   { q: "Can I import FastCaption subtitles into Premiere Pro?", a: "Yes! FastCaption exports standard SRT files that can be directly imported into Premiere Pro via File → Import." },
   { q: "How much faster is FastCaption?", a: "FastCaption processes a 10-minute video in ~30 seconds. Premiere Pro takes 2-5 minutes plus manual corrections. ~10x faster end-to-end." },
-  { q: "How much does it cost?", a: "Pay-per-use from ฿49 (≈$1.40) — vs Adobe's $22.99/mo subscription. Plus 5,000 free credits to start. The cheapest option available." },
+  { q: "How much does it cost?", a: "Pay-per-use starting at ฿99 ($2.99) for 50,000 credits — vs Adobe's $22.99/mo subscription. Plus 5,000 free credits to start." },
 ];
 
 export default function PremiereProAlternativePage() {
@@ -48,7 +48,7 @@ export default function PremiereProAlternativePage() {
                 <tr><td>Word-level timing</td><td className="yes">✓ Automatic</td><td className="no">✗ Manual adjustment</td></tr>
                 <tr><td>TikTok-style ASS export</td><td className="yes">✓ Built-in</td><td className="no">✗ Not available</td></tr>
                 <tr><td>Languages</td><td className="yes">15+</td><td className="no">13</td></tr>
-                <tr><td>Cost</td><td className="yes">Pay-per-use (from ฿49)</td><td className="no">$22.99/mo subscription</td></tr>
+                <tr><td>Cost</td><td className="yes">Pay-per-use (from ฿99 / $2.99)</td><td className="no">$22.99/mo subscription</td></tr>
                 <tr><td>Align mode</td><td className="yes">✓</td><td className="no">✗</td></tr>
               </tbody>
             </table>

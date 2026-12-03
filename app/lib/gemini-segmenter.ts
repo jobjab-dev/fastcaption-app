@@ -93,8 +93,9 @@ ${wordList}
             temperature: 0.1,
             maxOutputTokens: 8192,
             responseMimeType: "application/json",
-            // Minimize thinking for 2.5 models to leave more output tokens
-            thinkingConfig: { thinkingBudget: 0 },
+            ...(model.startsWith("gemini-2.5")
+              ? { thinkingConfig: { thinkingBudget: 0 } }
+              : {}),
           },
         });
         console.log(`[gemini-segmenter] ✅ Got response from ${model}`);
@@ -142,19 +143,25 @@ ${wordList}
 
     // Handle nested arrays: [[3,6]] → [3,6] or [[0,1,2],[3,4,5]] → flatten to split points
     if (Array.isArray(parsed) && parsed.length > 0 && Array.isArray(parsed[0])) {
-      // Gemini returned groups directly instead of split points — convert to split points
       const nestedGroups = parsed as number[][];
-      const extractedSplits: number[] = [];
-      for (let g = 0; g < nestedGroups.length - 1; g++) {
-        const group = nestedGroups[g];
-        if (Array.isArray(group) && group.length > 0) {
-          const lastInGroup = group[group.length - 1];
-          if (typeof lastInGroup === "number") {
-            extractedSplits.push(lastInGroup);
+      if (
+        nestedGroups.length === 1 &&
+        nestedGroups[0].every((n) => typeof n === "number")
+      ) {
+        parsed = nestedGroups[0];
+      } else {
+        const extractedSplits: number[] = [];
+        for (let g = 0; g < nestedGroups.length - 1; g++) {
+          const group = nestedGroups[g];
+          if (Array.isArray(group) && group.length > 0) {
+            const lastInGroup = group[group.length - 1];
+            if (typeof lastInGroup === "number") {
+              extractedSplits.push(lastInGroup);
+            }
           }
         }
+        parsed = extractedSplits;
       }
-      parsed = extractedSplits;
       console.log(`[gemini-segmenter] Converted nested array to split points: ${JSON.stringify(parsed)}`);
     }
 

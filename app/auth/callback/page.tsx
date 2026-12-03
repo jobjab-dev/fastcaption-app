@@ -1,76 +1,97 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/app/lib/supabase/client";
-import { Suspense } from "react";
+
+function sanitizeClientRedirect(raw: string | null): string {
+  if (!raw) return "/dashboard";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return "/dashboard";
+  }
+  return trimmed;
+}
 
 /**
  * Client-side auth callback handler.
- * Handles both:
- * 1. PKCE flow: ?code=xxx (magic link & OAuth)
- * 2. Implicit flow: #access_token=xxx (fallback)
+ * Handles both PKCE (?code=) and implicit hash-fragment sessions cleanly.
  */
 function CallbackHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const supabase = createSupabaseBrowserClient();
+  const [supabase] = useState(() => createSupabaseBrowserClient());
 
   useEffect(() => {
-    const handleCallback = async () => {
+    if (!supabase) {
+      router.replace("/login?error=auth_failed");
+      return;
+    }
+    let cancelled = false;
+    let subscription: { unsubscribe: () => void } | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const finishLogin = async (dest: string) => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      try {
+        await fetch("/api/auth/sync", { method: "POST" });
+      } catch (e) {
+        console.error("[auth/callback] DB sync error:", e);
+      }
+      if (!cancelled) {
+        router.replace(dest);
+      }
+    };
+
+    const run = async () => {
       const code = searchParams.get("code");
+      const redirectTo = sanitizeClientRedirect(searchParams.get("redirectTo"));
 
       if (code) {
-        // ── PKCE flow: exchange the code for a session ──
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) {
           console.error("[auth/callback] Code exchange error:", error.message);
-          router.replace("/login?error=exchange_failed");
+          if (!cancelled) router.replace("/login?error=exchange_failed");
           return;
         }
       }
 
-      // Check if session exists (either from code exchange or hash fragment)
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        // Sync user to DB
-        try {
-          await fetch("/api/auth/sync", { method: "POST" });
-        } catch (e) {
-          console.error("[auth/callback] DB sync error:", e);
-        }
-        router.replace("/dashboard");
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        await finishLogin(redirectTo);
         return;
       }
 
-      // No code and no session — listen for auth state change (hash fragment)
       const { data: authListener } = supabase.auth.onAuthStateChange(
         async (event, session) => {
           if (event === "SIGNED_IN" && session) {
-            try {
-              await fetch("/api/auth/sync", { method: "POST" });
-            } catch (e) {
-              console.error("[auth/callback] DB sync error:", e);
-            }
-            router.replace("/dashboard");
+            await finishLogin(redirectTo);
           }
         }
       );
+      subscription = authListener.subscription;
 
-      // Timeout: if nothing happens in 10 seconds, redirect to login
-      const timeout = setTimeout(() => {
-        console.error("[auth/callback] Timeout — no session established");
-        router.replace("/login?error=timeout");
+      timeoutId = setTimeout(() => {
+        if (!cancelled) {
+          console.error("[auth/callback] Timeout — no session established");
+          router.replace("/login?error=timeout");
+        }
       }, 10000);
-
-      return () => {
-        authListener.subscription.unsubscribe();
-        clearTimeout(timeout);
-      };
     };
 
-    handleCallback();
-  }, [router, searchParams, supabase.auth]);
+    run();
+
+    return () => {
+      cancelled = true;
+      subscription?.unsubscribe();
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [router, searchParams, supabase]);
 
   return (
     <div

@@ -5,7 +5,7 @@ const CREDITS_PER_300_SEC = 1000;
 
 /** Calculate credits needed for a given audio duration in seconds */
 export function calculateCredits(durationSeconds: number): number {
-  return Math.ceil(durationSeconds * CREDITS_PER_300_SEC / 300);
+  return Math.ceil((Math.max(0, durationSeconds) * CREDITS_PER_300_SEC) / 300);
 }
 
 /** Format credits as readable minutes */
@@ -24,49 +24,52 @@ export async function getUserCredits(userId: string): Promise<number> {
   return user?.credits ?? 0;
 }
 
-/** Deduct credits for a transcription job. Returns true if successful. */
+/**
+ * Atomically deduct credits for a transcription job using conditional updateMany.
+ * Prevents concurrent TOCTOU overdrafts into negative balances.
+ */
 export async function deductCredits(
   userId: string,
   credits: number,
   jobId: string,
   fileName: string
 ): Promise<boolean> {
-  // Use transaction to ensure atomicity
-  try {
-    await prisma.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({
-        where: { id: userId },
-        select: { credits: true },
-      });
-
-      if (!user || user.credits < credits) {
-        throw new Error("INSUFFICIENT_CREDITS");
-      }
-
-      await tx.user.update({
-        where: { id: userId },
-        data: { credits: { decrement: credits } },
-      });
-
-      await tx.transaction.create({
-        data: {
-          userId,
-          type: "usage",
-          credits: -credits,
-          description: `Transcribe: ${fileName} (${credits} credits)`,
-        },
-      });
-    });
-    return true;
-  } catch {
-    return false;
+  if (!Number.isFinite(credits) || credits <= 0) {
+    throw new Error("Invalid credit deduction amount");
   }
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.user.updateMany({
+      where: {
+        id: userId,
+        credits: { gte: credits },
+      },
+      data: {
+        credits: { decrement: credits },
+      },
+    });
+
+    if (updated.count !== 1) {
+      return false;
+    }
+
+    await tx.transaction.create({
+      data: {
+        userId,
+        type: "usage",
+        credits: -credits,
+        description: `Transcribe [${jobId.slice(-6)}]: ${fileName} (${credits} credits)`,
+      },
+    });
+
+    return true;
+  });
 }
 
-/** Add credits to user account (e.g., after purchase).
- *  If stripeId is provided, this is idempotent — duplicate calls with the
- *  same stripeId will be rejected by the database unique constraint
- *  (prevents webhook retry exploits and race conditions). */
+/**
+ * Add credits to user account (e.g., after purchase).
+ * If stripeId is provided, idempotency is guaranteed by Transaction.stripeId @unique.
+ */
 export async function addCredits(
   userId: string,
   credits: number,
@@ -74,10 +77,11 @@ export async function addCredits(
   description: string,
   stripeId?: string
 ): Promise<{ added: boolean }> {
+  if (!Number.isFinite(credits) || credits <= 0) {
+    throw new Error("Invalid credit addition amount");
+  }
+
   try {
-    // Atomic: update balance + create transaction record in one go.
-    // If stripeId is a duplicate, the unique constraint on Transaction.stripeId
-    // will throw P2002, preventing double-credit from concurrent webhook retries.
     await prisma.$transaction([
       prisma.user.update({
         where: { id: userId },
@@ -98,21 +102,24 @@ export async function addCredits(
   } catch (err: unknown) {
     const prismaErr = err as { code?: string };
     if (prismaErr.code === "P2002") {
-      // Duplicate stripeId — payment already processed (webhook retry)
       console.log(`[credits] Duplicate payment skipped: ${stripeId}`);
       return { added: false };
     }
-    throw err; // Re-throw unexpected errors
+    throw err;
   }
 }
 
 /** Give signup bonus (5000 credits) */
 export async function giveSignupBonus(userId: string): Promise<void> {
-  // Check if already given
   const existing = await prisma.transaction.findFirst({
     where: { userId, type: "signup_bonus" },
   });
   if (existing) return;
 
-  await addCredits(userId, 5000, "signup_bonus", "🎁 Free signup bonus: 5,000 credits");
+  await addCredits(
+    userId,
+    5000,
+    "signup_bonus",
+    "🎁 Free signup bonus: 5,000 credits"
+  );
 }

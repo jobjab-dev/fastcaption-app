@@ -13,11 +13,6 @@ import { fetchFile } from "@ffmpeg/util";
 let ffmpegInstance: FFmpeg | null = null;
 let ffmpegLoaded = false;
 
-// Audio file extensions that don't need conversion
-const AUDIO_EXTENSIONS = new Set([
-  ".mp3", ".wav", ".m4a", ".flac", ".ogg", ".wma", ".aac",
-]);
-
 // Video file extensions that need conversion to mp3
 const VIDEO_EXTENSIONS = new Set([
   ".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".wmv", ".m4v", ".ts",
@@ -178,6 +173,62 @@ export async function convertToMp3(
       message: `แปลงไฟล์ไม่สำเร็จ: ${error}`,
     });
     throw error;
+  }
+}
+
+/**
+ * Remux/transcode a recorded WebM blob to an H.264/AAC MP4 blob via ffmpeg.wasm.
+ */
+export async function remuxWebmToMp4(
+  webmBlob: Blob,
+  onProgress?: (pct: number) => void
+): Promise<Blob> {
+  const ffmpeg = await loadFFmpeg();
+  const inputName = `export_in_${Date.now()}.webm`;
+  const outputName = `export_out_${Date.now()}.mp4`;
+
+  const progressHandler = ({ progress }: { progress: number }) => {
+    const pct = Math.max(0, Math.min(99, Math.round(progress * 100)));
+    onProgress?.(pct);
+  };
+  ffmpeg.on("progress", progressHandler);
+
+  try {
+    await ffmpeg.writeFile(inputName, await fetchFile(webmBlob));
+
+    try {
+      await ffmpeg.exec([
+        "-i",
+        inputName,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "22",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+faststart",
+        outputName,
+      ]);
+    } catch {
+      // Fallback to container remux if libx264 is unavailable in the core build
+      await ffmpeg.exec(["-i", inputName, "-c", "copy", outputName]);
+    }
+
+    const outData = await ffmpeg.readFile(outputName);
+    onProgress?.(100);
+    // @ts-expect-error -- ffmpeg.wasm FileData is Uint8Array at runtime
+    return new Blob([outData], { type: "video/mp4" });
+  } finally {
+    ffmpeg.off("progress", progressHandler);
+    await ffmpeg.deleteFile(inputName).catch(() => {});
+    await ffmpeg.deleteFile(outputName).catch(() => {});
   }
 }
 

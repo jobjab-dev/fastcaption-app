@@ -19,7 +19,7 @@ const faq = [
   { q: "Does FastCaption create the word-by-word TikTok caption style?", a: "Yes! FastCaption generates ASS subtitle files with animated word-by-word highlighting, matching the popular TikTok caption aesthetic. You can choose between portrait (9:16) and landscape (16:9) orientations." },
   { q: "Can I use FastCaption captions directly in TikTok?", a: "FastCaption exports ASS files that you can import into video editors like CapCut, Premiere Pro, or DaVinci Resolve. After burning the subtitles into your video, upload to TikTok with perfectly styled captions." },
   { q: "Is it better than TikTok's built-in auto captions?", a: "FastCaption offers significantly better accuracy (95%+ vs ~80%), supports more languages, and gives you full control over styling. TikTok's built-in captions are basic and can't be exported." },
-  { q: "How much does it cost?", a: "New users get 5,000 free credits (≈25 minutes). After that, credits start at just ฿49 for 5,000 more. No subscription required — pay only for what you use. The cheapest subtitle generator available." },
+  { q: "How much does it cost?", a: "New users get 5,000 free credits (≈25 minutes). After that, packs start at ฿99 ($2.99) for 50,000 credits (5x promo). No subscription required — pay only for what you use." },
   { q: "ทำซับ TikTok ด้วย FastCaption ยังไง?", a: "อัปโหลดวิดีโอ TikTok เลือกภาษา แล้วกด Transcribe ภายในไม่กี่วินาทีจะได้ไฟล์ ASS แบบ word-by-word highlighting นำไปใส่ CapCut หรือ Premiere Pro แล้วอัปโหลด TikTok ได้เลย" },
   { q: "FastCaption ดีกว่าซับในตัวของ TikTok ยังไง?", a: "แม่นยำกว่ามาก (95%+ เทียบกับ ~80%) รองรับ 15+ ภาษา มีสไตล์ word-by-word ที่สวยกว่า และ export ไฟล์ได้ ซับในตัว TikTok ไม่สามารถ export ได้" },
 ];
@@ -120,7 +120,7 @@ export default function TikTokAutoCaptionPage() {
                 <tr><td>Multi-language</td><td className="yes">15+ languages</td><td className="no">Limited</td></tr>
                 <tr><td>Export subtitle file</td><td className="yes">✓ SRT, ASS, JSON</td><td className="no">✗ No export</td></tr>
                 <tr><td>Use in other editors</td><td className="yes">✓ Any editor</td><td className="no">✗ TikTok only</td></tr>
-                <tr><td>Price</td><td className="yes">Free + from ฿49</td><td className="no">Free (limited)</td></tr>
+                <tr><td>Price</td><td className="yes">Free + from ฿99 ($2.99)</td><td className="no">Free (limited)</td></tr>
               </tbody>
             </table>
           </div>

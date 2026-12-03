@@ -45,13 +45,7 @@ export default async function DashboardPage() {
       orderBy: { createdAt: "desc" },
       take: 10,
       select: { id: true, type: true, credits: true, description: true, createdAt: true },
-    }).catch(() =>
-      // gateway column may not exist yet — fall back to raw query
-      prisma.$queryRawUnsafe<{ id: string; type: string; credits: number; description: string; createdAt: Date }[]>(
-        `SELECT id, type, credits, description, "createdAt" FROM "Transaction" WHERE "userId" = $1 ORDER BY "createdAt" DESC LIMIT 10`,
-        user.id
-      ).catch(() => [] as { id: string; type: string; credits: number; description: string; createdAt: Date }[])
-    ),
+    }),
     prisma.job.count({ where: { userId: user.id } }),
     prisma.transaction.aggregate({
       where: { userId: user.id, type: "usage" },
@@ -92,8 +86,11 @@ export default async function DashboardPage() {
             <Link href="/transcribe" className="btn btn-primary" style={{ width: "100%" }}>
               {t("dash.newTranscribe")}
             </Link>
+            <Link href="/editor" className="btn btn-secondary" style={{ width: "100%", fontSize: "0.9rem" }}>
+              {t("dash.openEditor")}
+            </Link>
             <Link href="/dashboard/api-keys" className="btn btn-secondary" style={{ width: "100%", fontSize: "0.9rem" }}>
-              Manage API Keys
+              {t("dash.apiKeys")}
             </Link>
           </div>
         </div>

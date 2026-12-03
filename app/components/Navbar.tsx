@@ -8,12 +8,13 @@ import type { User } from "@supabase/supabase-js";
 import { useLocale } from "./LocaleProvider";
 
 const navLinks = [
-  { href: "/", label: "Home" },
-  { href: "/transcribe", label: "Transcribe" },
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/api-docs", label: "API" },
-  { href: "/affiliate", label: "Affiliate" },
+  { href: "/", key: "nav.home" },
+  { href: "/transcribe", key: "nav.transcribe" },
+  { href: "/editor", key: "nav.editor" },
+  { href: "/dashboard", key: "nav.dashboard" },
+  { href: "/pricing", key: "nav.pricing" },
+  { href: "/api-docs", key: "nav.api" },
+  { href: "/affiliate", key: "nav.affiliate" },
 ];
 
 export function Navbar() {
@@ -23,27 +24,28 @@ export function Navbar() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const supabase = createSupabaseBrowserClient();
-  const { locale, setLocale } = useLocale();
+  const [supabase] = useState(() => createSupabaseBrowserClient());
+  const [loading, setLoading] = useState(() => Boolean(supabase));
+  const { locale, setLocale, t } = useLocale();
 
   useEffect(() => {
-    // Get initial user
+    if (!supabase) return;
+
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       setLoading(false);
     });
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       setLoading(false);
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase.auth]);
+  }, [supabase]);
 
-  // Close menu on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -54,15 +56,12 @@ export function Navbar() {
     return () => document.removeEventListener("mousedown", handler);
   }, [menuOpen]);
 
-  // Close mobile nav on route change
-  useEffect(() => {
-    setMobileNavOpen(false);
-  }, [pathname]);
-
   const handleSignOut = async () => {
     setMenuOpen(false);
     setMobileNavOpen(false);
-    await supabase.auth.signOut();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
     router.push("/");
   };
 
@@ -83,9 +82,9 @@ export function Navbar() {
           zIndex: 1000,
         }}
       >
-        {/* Logo */}
         <Link
           href="/"
+          onClick={() => setMobileNavOpen(false)}
           style={{
             display: "flex",
             alignItems: "center",
@@ -100,6 +99,7 @@ export function Navbar() {
             flexShrink: 0,
           }}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/favicon-32x32.png"
             alt=""
@@ -110,10 +110,9 @@ export function Navbar() {
           FastCaption
         </Link>
 
-        {/* Desktop Nav links */}
         <div className="nav-links-desktop">
-          {navLinks.map(({ href, label }) => {
-            const active = pathname === href;
+          {navLinks.map(({ href, key }) => {
+            const active = pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
             return (
               <Link
                 key={href}
@@ -123,21 +122,19 @@ export function Navbar() {
                   borderRadius: "8px",
                   fontSize: "0.85rem",
                   fontWeight: active ? 600 : 400,
-                  color: active ? "#fff" : "rgba(255,255,255,0.5)",
-                  background: active ? "rgba(249,115,22,0.12)" : "transparent",
+                  color: active ? "#fff" : "rgba(255,255,255,0.6)",
+                  background: active ? "rgba(249,115,22,0.14)" : "transparent",
                   textDecoration: "none",
                   transition: "all 0.2s ease",
                 }}
               >
-                {label}
+                {t(key)}
               </Link>
             );
           })}
         </div>
 
-        {/* Right side: Lang + Auth + Hamburger */}
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          {/* Language Toggle */}
           <button
             onClick={() => setLocale(locale === "th" ? "en" : "th")}
             title={locale === "th" ? "Switch to English" : "เปลี่ยนเป็นภาษาไทย"}
@@ -160,16 +157,17 @@ export function Navbar() {
             🌐 {locale === "th" ? "TH" : "EN"}
           </button>
 
-          {/* Auth area (desktop) */}
           <div className="auth-desktop" ref={menuRef}>
             {loading ? (
-              <div style={{
-                width: "32px",
-                height: "32px",
-                borderRadius: "50%",
-                background: "var(--surface-2)",
-                animation: "pulse 1.5s ease infinite",
-              }} />
+              <div
+                style={{
+                  width: "32px",
+                  height: "32px",
+                  borderRadius: "50%",
+                  background: "var(--surface-2)",
+                  animation: "pulse 1.5s ease infinite",
+                }}
+              />
             ) : user ? (
               <>
                 <button
@@ -189,6 +187,7 @@ export function Navbar() {
                   }}
                 >
                   {user.user_metadata?.avatar_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={user.user_metadata.avatar_url}
                       alt=""
@@ -197,17 +196,19 @@ export function Navbar() {
                       style={{ borderRadius: "50%", objectFit: "cover" }}
                     />
                   ) : (
-                    <div style={{
-                      width: "28px",
-                      height: "28px",
-                      borderRadius: "50%",
-                      background: "linear-gradient(135deg, #f97316, #1e3a5f)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                    }}>
+                    <div
+                      style={{
+                        width: "28px",
+                        height: "28px",
+                        borderRadius: "50%",
+                        background: "linear-gradient(135deg, #f97316, #1e3a5f)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "0.75rem",
+                        fontWeight: 700,
+                      }}
+                    >
                       {(user.user_metadata?.full_name || user.email || "U")[0].toUpperCase()}
                     </div>
                   )}
@@ -218,26 +219,42 @@ export function Navbar() {
                 </button>
 
                 {menuOpen && (
-                  <div style={{
-                    position: "absolute",
-                    top: "calc(100% + 8px)",
-                    right: 0,
-                    width: "220px",
-                    background: "var(--surface)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "12px",
-                    boxShadow: "0 8px 32px rgba(0,0,0,0.15)",
-                    overflow: "hidden",
-                    zIndex: 50,
-                  }}>
-                    <div style={{
-                      padding: "14px 16px",
-                      borderBottom: "1px solid var(--border)",
-                    }}>
-                      <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "var(--text-primary)" }}>
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "calc(100% + 8px)",
+                      right: 0,
+                      width: "220px",
+                      background: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "12px",
+                      boxShadow: "0 8px 32px rgba(0,0,0,0.45)",
+                      overflow: "hidden",
+                      zIndex: 50,
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: "14px 16px",
+                        borderBottom: "1px solid var(--border)",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "0.9rem",
+                          fontWeight: 600,
+                          color: "var(--text-primary)",
+                        }}
+                      >
                         {user.user_metadata?.full_name || user.email}
                       </div>
-                      <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "2px" }}>
+                      <div
+                        style={{
+                          fontSize: "0.75rem",
+                          color: "var(--text-muted)",
+                          marginTop: "2px",
+                        }}
+                      >
                         {user.email}
                       </div>
                     </div>
@@ -251,12 +268,23 @@ export function Navbar() {
                         fontSize: "0.85rem",
                         color: "var(--text-primary)",
                         textDecoration: "none",
-                        transition: "background 0.15s",
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                     >
-                      📊 Dashboard
+                      📊 {t("nav.dashboard")}
+                    </Link>
+
+                    <Link
+                      href="/editor"
+                      onClick={() => setMenuOpen(false)}
+                      style={{
+                        display: "block",
+                        padding: "10px 16px",
+                        fontSize: "0.85rem",
+                        color: "var(--text-primary)",
+                        textDecoration: "none",
+                      }}
+                    >
+                      ✂️ {t("nav.editor")}
                     </Link>
 
                     <Link
@@ -268,12 +296,9 @@ export function Navbar() {
                         fontSize: "0.85rem",
                         color: "var(--text-primary)",
                         textDecoration: "none",
-                        transition: "background 0.15s",
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                     >
-                      🎵 Transcribe
+                      🎵 {t("nav.transcribe")}
                     </Link>
 
                     <Link
@@ -285,12 +310,9 @@ export function Navbar() {
                         fontSize: "0.85rem",
                         color: "var(--text-primary)",
                         textDecoration: "none",
-                        transition: "background 0.15s",
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                     >
-                      🤝 Affiliate
+                      🤝 {t("nav.affiliate")}
                     </Link>
 
                     <div style={{ height: "1px", background: "var(--border)" }} />
@@ -307,12 +329,9 @@ export function Navbar() {
                         cursor: "pointer",
                         textAlign: "left",
                         fontFamily: "inherit",
-                        transition: "background 0.15s",
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                     >
-                      🚪 ออกจากระบบ
+                      🚪 {t("nav.signOut")}
                     </button>
                   </div>
                 )}
@@ -330,18 +349,17 @@ export function Navbar() {
                   textDecoration: "none",
                 }}
               >
-                Sign In
+                {t("nav.login")}
               </Link>
             )}
           </div>
 
-          {/* Hamburger (mobile only) */}
           <button
             className="hamburger-btn"
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
             aria-label="Toggle menu"
             style={{
-              display: "none", /* shown via CSS on mobile */
+              display: "none",
               background: "none",
               border: "none",
               cursor: "pointer",
@@ -367,7 +385,6 @@ export function Navbar() {
         </div>
       </nav>
 
-      {/* Mobile slide-down menu */}
       {mobileNavOpen && (
         <div
           className="mobile-nav-overlay"
@@ -392,12 +409,13 @@ export function Navbar() {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {navLinks.map(({ href, label }) => {
-              const active = pathname === href;
+            {navLinks.map(({ href, key }) => {
+              const active = pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
               return (
                 <Link
                   key={href}
                   href={href}
+                  onClick={() => setMobileNavOpen(false)}
                   style={{
                     display: "block",
                     padding: "14px 24px",
@@ -409,17 +427,17 @@ export function Navbar() {
                     transition: "all 0.15s",
                   }}
                 >
-                  {label}
+                  {t(key)}
                 </Link>
               );
             })}
 
-            {/* Mobile auth */}
             <div style={{ borderTop: "1px solid var(--border)", padding: "8px 0" }}>
               {user ? (
                 <>
                   <div style={{ padding: "12px 24px", display: "flex", alignItems: "center", gap: "10px" }}>
                     {user.user_metadata?.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={user.user_metadata.avatar_url}
                         alt=""
@@ -428,18 +446,20 @@ export function Navbar() {
                         style={{ borderRadius: "50%", objectFit: "cover" }}
                       />
                     ) : (
-                      <div style={{
-                        width: "32px",
-                        height: "32px",
-                        borderRadius: "50%",
-                        background: "linear-gradient(135deg, #f97316, #ea580c)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: "0.8rem",
-                        fontWeight: 700,
-                        color: "#fff",
-                      }}>
+                      <div
+                        style={{
+                          width: "32px",
+                          height: "32px",
+                          borderRadius: "50%",
+                          background: "linear-gradient(135deg, #f97316, #ea580c)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "0.8rem",
+                          fontWeight: 700,
+                          color: "#fff",
+                        }}
+                      >
                         {(user.user_metadata?.full_name || user.email || "U")[0].toUpperCase()}
                       </div>
                     )}
@@ -447,7 +467,9 @@ export function Navbar() {
                       <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "var(--text-primary)" }}>
                         {user.user_metadata?.full_name || user.email}
                       </div>
-                      <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{user.email}</div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                        {user.email}
+                      </div>
                     </div>
                   </div>
                   <button
@@ -465,12 +487,13 @@ export function Navbar() {
                       fontFamily: "inherit",
                     }}
                   >
-                    ออกจากระบบ
+                    {t("nav.signOut")}
                   </button>
                 </>
               ) : (
                 <Link
                   href="/login"
+                  onClick={() => setMobileNavOpen(false)}
                   style={{
                     display: "block",
                     padding: "14px 24px",
@@ -480,7 +503,7 @@ export function Navbar() {
                     textDecoration: "none",
                   }}
                 >
-                  Sign In
+                  {t("nav.login")}
                 </Link>
               )}
             </div>

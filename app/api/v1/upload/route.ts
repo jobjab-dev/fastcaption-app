@@ -1,63 +1,66 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/app/lib/db";
 import { createSupabaseAdmin } from "@/app/lib/supabase/admin";
+import { authenticateApiKey } from "@/app/lib/security";
 import crypto from "crypto";
+
+const ALLOWED_EXTS = new Set([
+  ".mp3",
+  ".wav",
+  ".m4a",
+  ".flac",
+  ".ogg",
+  ".wma",
+  ".aac",
+  ".mp4",
+  ".mkv",
+  ".avi",
+  ".mov",
+  ".webm",
+  ".flv",
+  ".wmv",
+  ".m4v",
+  ".ts",
+]);
 
 /**
  * POST /api/v1/upload
- * 
- * Get a presigned URL for uploading audio to Supabase Storage.
- * This allows clients to upload files of any size directly to storage,
- * bypassing Vercel's 4.5MB body limit.
- * 
- * Flow:
- * 1. Client calls POST /api/v1/upload → gets { uploadUrl, storagePath }
- * 2. Client uploads file to uploadUrl via PUT
- * 3. Client calls POST /api/v1/transcribe-url with { storagePath }
- * 
- * Request JSON: { fileName: string }
- * Response: { uploadUrl: string, uploadToken: string, storagePath: string }
+ * Issues a presigned upload URL for API v1 clients (`api-uploads/<user.id>/...`).
  */
 export async function POST(request: NextRequest) {
   try {
-    // 1. Authenticate API Key
-    const authHeader = request.headers.get("authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Missing or invalid Authorization header" }, { status: 401 });
-    }
-
-    const apiKeyStr = authHeader.split(" ")[1];
-    const apiKey = await prisma.apiKey.findUnique({
-      where: { key: apiKeyStr },
-      include: { user: true },
-    });
-
+    const apiKey = await authenticateApiKey(request);
     if (!apiKey) {
-      return NextResponse.json({ error: "Invalid API Key" }, { status: 401 });
+      return NextResponse.json({ error: "Invalid or missing API Key" }, { status: 401 });
     }
-
     const user = apiKey.user;
 
-    // 2. Parse body
     const body = await request.json().catch(() => null);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const { fileName = "upload.mp3" } = body as { fileName?: string };
+    const fileName =
+      typeof body.fileName === "string" && body.fileName.trim()
+        ? body.fileName.trim()
+        : "upload.mp3";
+    const dotIdx = fileName.lastIndexOf(".");
+    const ext = dotIdx >= 0 ? fileName.slice(dotIdx).toLowerCase() : "";
+    if (!ALLOWED_EXTS.has(ext)) {
+      return NextResponse.json(
+        { error: `Unsupported file extension: ${ext || "none"}` },
+        { status: 400 }
+      );
+    }
 
-    // 3. Create Supabase admin client
     const supabase = createSupabaseAdmin();
     if (!supabase) {
       return NextResponse.json({ error: "Storage not configured" }, { status: 500 });
     }
 
-    // 4. Generate storage path
-    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
     const uniqueId = crypto.randomBytes(8).toString("hex");
     const storagePath = `api-uploads/${user.id}/${uniqueId}_${safeName}`;
 
-    // 5. Create signed upload URL (valid for 10 minutes)
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from("audio-uploads")
       .createSignedUploadUrl(storagePath);
@@ -73,7 +76,6 @@ export async function POST(request: NextRequest) {
       storagePath,
       expiresIn: 600,
     });
-
   } catch (error) {
     console.error("[api/v1/upload] Internal error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

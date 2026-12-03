@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useLocale } from "./components/LocaleProvider";
 import { OutputCarousel } from "./components/OutputCarousel";
-import { FAQAccordion } from "./components/FAQAccordion";
+import { FAQAccordion, FAQSchema } from "./components/FAQAccordion";
 
 /* Minimal SVG icons */
 const icons = {
@@ -202,6 +202,7 @@ export default function HomePage() {
           </p>
         </div>
         <FAQAccordion items={faqItems} />
+        <FAQSchema items={faqItems} />
       </section>
 
       {/* CTA */}

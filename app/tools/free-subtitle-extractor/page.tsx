@@ -2,15 +2,60 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import {
+  parseSrt,
+  parseVtt,
+  parseAss,
+  parseWhisperJson,
+  toSrt,
+  toVtt,
+  toTxt,
+} from "@/app/editor/subtitle-io";
+import type { CaptionItem } from "@/app/editor/types";
 
 export default function FreeSubtitleExtractorPage() {
   const [dragOver, setDragOver] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [showResult, setShowResult] = useState(false);
+  const [captions, setCaptions] = useState<CaptionItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleFile = (file: File) => {
+  const handleFile = async (file: File) => {
+    setError(null);
     setFileName(file.name);
-    setTimeout(() => setShowResult(true), 2000);
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    try {
+      const content = await file.text();
+      let parsed: CaptionItem[] = [];
+      if (ext === "srt") parsed = parseSrt(content);
+      else if (ext === "vtt") parsed = parseVtt(content);
+      else if (ext === "ass" || ext === "ssa") parsed = parseAss(content);
+      else if (ext === "json") parsed = parseWhisperJson(content);
+      else {
+        setError("Unsupported file type. Please upload .srt, .vtt, .ass, or .json (or use AI Transcribe for audio/video).");
+        setCaptions([]);
+        return;
+      }
+      if (!parsed.length) {
+        setError("No subtitle entries found in this file.");
+        setCaptions([]);
+        return;
+      }
+      setCaptions(parsed);
+    } catch {
+      setError("Could not parse subtitle file.");
+      setCaptions([]);
+    }
+  };
+
+  const downloadOutput = (text: string, suffix: string) => {
+    const base = fileName?.replace(/\.[^.]+$/, "") || "subtitles";
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${base}.${suffix}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -19,11 +64,11 @@ export default function FreeSubtitleExtractorPage() {
         <div className="container">
           <div className="section-label">🆓 Free Tool</div>
           <h1 className="tool-hero-title">
-            Free <span className="hero-gradient">Subtitle Extractor</span>
+            Free <span className="hero-gradient">Subtitle Extractor &amp; Converter</span>
           </h1>
           <p className="section-subtitle" style={{ margin: "0 auto 32px", textAlign: "center" }}>
-            Try AI transcription for free. Upload a short clip and preview the subtitle output.
-            Full transcription available with a free FastCaption account.
+            Extract plain text or convert between SRT, VTT, ASS, and Whisper JSON locally in your browser.
+            Need AI speech-to-text from video/audio? Try FastCaption with 5,000 free credits.
           </p>
         </div>
       </section>
@@ -31,85 +76,95 @@ export default function FreeSubtitleExtractorPage() {
       <section className="landing-section" style={{ paddingTop: 0 }}>
         <div className="container">
           <div className="mini-tool-box">
-            {!fileName ? (
-              <label
-                className={`mini-tool-upload${dragOver ? " drag-over" : ""}`}
-                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOver(false);
-                  const files = e.dataTransfer.files;
-                  if (files.length > 0) handleFile(files[0]);
+            <label
+              className={`mini-tool-upload${dragOver ? " drag-over" : ""}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const files = e.dataTransfer.files;
+                if (files.length > 0) handleFile(files[0]);
+              }}
+            >
+              <input
+                type="file"
+                accept=".srt,.vtt,.ass,.ssa,.json"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const files = e.target.files;
+                  if (files && files.length > 0) handleFile(files[0]);
+                  e.target.value = "";
                 }}
-              >
-                <input
-                  type="file"
-                  accept="audio/*,video/*"
-                  style={{ display: "none" }}
-                  onChange={(e) => {
-                    const files = e.target.files;
-                    if (files && files.length > 0) handleFile(files[0]);
-                  }}
-                />
-                <div style={{ fontSize: "3rem", marginBottom: 12 }}>📁</div>
-                <div style={{ fontWeight: 700, fontSize: "1.05rem", marginBottom: 4 }}>
-                  Drop your video or audio file here
-                </div>
-                <div style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                  Or click to browse · MP4, MOV, MP3, WAV · Max 50MB for free preview
-                </div>
-              </label>
-            ) : !showResult ? (
-              <div style={{ textAlign: "center", padding: "40px 0" }}>
-                <div style={{
-                  width: 48, height: 48, border: "3px solid rgba(249,115,22,0.3)",
-                  borderTopColor: "var(--accent-light)", borderRadius: "50%",
-                  animation: "spin 0.7s linear infinite", margin: "0 auto 20px",
-                }} />
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>Processing: {fileName}</div>
-                <div style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                  AI is transcribing your file...
-                </div>
+              />
+              <div style={{ fontSize: "3rem", marginBottom: 12 }}>📁</div>
+              <div style={{ fontWeight: 700, fontSize: "1.05rem", marginBottom: 4 }}>
+                {fileName ? `Loaded: ${fileName}` : "Drop your subtitle file here (.srt, .vtt, .ass, .json)"}
               </div>
-            ) : (
-              <div>
-                <div style={{
-                  display: "flex", alignItems: "center", justifyContent: "space-between",
-                  marginBottom: 20, paddingBottom: 16, borderBottom: "1px solid var(--border)",
-                }}>
-                  <div>
-                    <div style={{ fontWeight: 700 }}>✅ Preview Ready</div>
-                    <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>{fileName}</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
+                Runs 100% locally in your browser — instant conversion to TXT, SRT, or VTT
+              </div>
+            </label>
+
+            {error && (
+              <div className="alert alert-error" style={{ marginTop: 16 }}>
+                {error}
+              </div>
+            )}
+
+            {captions.length > 0 && (
+              <div style={{ marginTop: 24 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: 10,
+                    marginBottom: 16,
+                    paddingBottom: 12,
+                    borderBottom: "1px solid var(--border)",
+                  }}
+                >
+                  <div style={{ fontWeight: 700 }}>
+                    ✅ Extracted {captions.length} subtitle lines
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button className="btn btn-secondary" onClick={() => downloadOutput(toTxt(captions), "txt")}>
+                      Export TXT
+                    </button>
+                    <button className="btn btn-secondary" onClick={() => downloadOutput(toSrt(captions), "srt")}>
+                      Export SRT
+                    </button>
+                    <button className="btn btn-primary" onClick={() => downloadOutput(toVtt(captions), "vtt")}>
+                      Export VTT
+                    </button>
                   </div>
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 24 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 16px", background: "rgba(255,255,255,0.02)", borderRadius: 8, borderLeft: "3px solid var(--accent-light)" }}>
-                    <span style={{ fontSize: "0.72rem", color: "var(--accent-light)", fontWeight: 600, fontFamily: "monospace", minWidth: 72 }}>00:00.20</span>
-                    <span style={{ fontSize: "0.88rem" }}>This is a preview of AI <span style={{ background: "rgba(249,115,22,0.18)", padding: "1px 5px", borderRadius: 3, color: "var(--accent-light)" }}>transcription</span></span>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 16px", background: "rgba(255,255,255,0.02)", borderRadius: 8, borderLeft: "3px solid var(--accent)" }}>
-                    <span style={{ fontSize: "0.72rem", color: "var(--accent-light)", fontWeight: 600, fontFamily: "monospace", minWidth: 72 }}>00:02.50</span>
-                    <span style={{ fontSize: "0.88rem" }}>With <span style={{ background: "rgba(249,115,22,0.18)", padding: "1px 5px", borderRadius: 3, color: "var(--accent-light)" }}>word-level</span> timestamps and accuracy</span>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 16px", background: "rgba(255,255,255,0.02)", borderRadius: 8, borderLeft: "3px solid var(--success)" }}>
-                    <span style={{ fontSize: "0.72rem", color: "var(--accent-light)", fontWeight: 600, fontFamily: "monospace", minWidth: 72 }}>00:04.80</span>
-                    <span style={{ fontSize: "0.88rem" }}>Sign up free to get the <span style={{ background: "rgba(249,115,22,0.18)", padding: "1px 5px", borderRadius: 3, color: "var(--accent-light)" }}>full</span> transcription</span>
-                  </div>
-                </div>
-
-                <div style={{
-                  background: "rgba(249,115,22,0.08)", border: "1px solid rgba(251,146,60,0.2)",
-                  borderRadius: "var(--radius-lg)", padding: "20px", textAlign: "center",
-                }}>
-                  <div style={{ fontWeight: 700, marginBottom: 4 }}>🔒 Sign up to unlock full transcription</div>
-                  <div style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: 16 }}>
-                    Get 5,000 free credits (≈25 minutes) — no credit card required
-                  </div>
-                  <Link href="/login" className="btn btn-primary btn-lg">
-                    🚀 Get Full Transcription Free →
-                  </Link>
+                <div style={{ maxHeight: 280, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+                  {captions.slice(0, 50).map((c) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
+                        padding: "8px 12px",
+                        background: "rgba(255,255,255,0.03)",
+                        borderRadius: 8,
+                        borderLeft: "3px solid var(--accent)",
+                      }}
+                    >
+                      <span style={{ fontSize: "0.72rem", color: "var(--accent-light)", fontFamily: "monospace", minWidth: 60 }}>
+                        {c.start.toFixed(2)}s
+                      </span>
+                      <span style={{ fontSize: "0.88rem" }}>{c.text}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
@@ -117,26 +172,20 @@ export default function FreeSubtitleExtractorPage() {
 
           <div style={{ maxWidth: 600, margin: "48px auto 0", textAlign: "center" }}>
             <h2 className="section-title" style={{ fontSize: "1.6rem" }}>
-              How This Free Subtitle Tool Works
+              Need AI Transcription from Video or Audio?
             </h2>
             <p style={{ color: "var(--text-secondary)", fontSize: "0.92rem", lineHeight: 1.75, marginTop: 12 }}>
-              Our free subtitle extractor uses the same WhisperX AI engine that powers FastCaption.
-              Upload a short clip to preview how accurate and fast our transcription is. For full-length
-              videos and all export formats (SRT, ASS, JSON, TXT), create a free account and get
-              5,000 credits to start. <strong>ถูกที่สุดในตลาด — เริ่มต้น ฿49!</strong>
+              Have an MP4, MOV, or MP3 file without subtitles yet? Sign up free for 5,000 credits (≈25 minutes),
+              transcribe in seconds, and fine-tune every line in our Subtitle &amp; Video Studio. Starting from ฿99 / $2.99.
             </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="landing-section" style={{ paddingBottom: 88 }}>
-        <div className="container">
-          <div className="cta-banner">
-            <h2 className="section-title">
-              Want the <span className="hero-gradient">Full Experience</span>?
-            </h2>
-            <p>Unlimited uploads, all export formats, 15+ languages. Free 5,000 credits!</p>
-            <Link href="/login" className="btn btn-primary btn-xl">🚀 Start Free — 5,000 Credits →</Link>
+            <div style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 20, flexWrap: "wrap" }}>
+              <Link href="/transcribe" className="btn btn-primary btn-lg">
+                🎙️ Transcribe Video / Audio
+              </Link>
+              <Link href="/editor" className="btn btn-secondary btn-lg">
+                ✂️ Open Subtitle Studio
+              </Link>
+            </div>
           </div>
         </div>
       </section>

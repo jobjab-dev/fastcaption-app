@@ -13,7 +13,6 @@ function getApiKey(): string {
 
 /** Supported crypto coins — grouped by category */
 export const SUPPORTED_COINS = [
-  // ── Stablecoins (cheapest fees) ──
   { id: "usdttrc20", name: "USDT", icon: "💵", network: "TRC-20", group: "stablecoin" },
   { id: "usdterc20", name: "USDT", icon: "💵", network: "ERC-20", group: "stablecoin" },
   { id: "usdtmatic", name: "USDT", icon: "💵", network: "Polygon", group: "stablecoin" },
@@ -29,8 +28,6 @@ export const SUPPORTED_COINS = [
   { id: "usdtsol", name: "USDT", icon: "💵", network: "SOL", group: "stablecoin" },
   { id: "usdcsol", name: "USDC", icon: "🔵", network: "SOL", group: "stablecoin" },
   { id: "dai", name: "DAI", icon: "📀", network: "ERC-20", group: "stablecoin" },
-
-  // ── Major Coins ──
   { id: "btc", name: "Bitcoin", icon: "₿", network: "BTC", group: "major" },
   { id: "eth", name: "Ethereum", icon: "Ξ", network: "ETH", group: "major" },
   { id: "bnbbsc", name: "BNB", icon: "💛", network: "BSC", group: "major" },
@@ -41,9 +38,33 @@ export const SUPPORTED_COINS = [
 
 export type SupportedCoin = (typeof SUPPORTED_COINS)[number]["id"];
 
+export function isSupportedCoin(coin: unknown): coin is SupportedCoin {
+  return (
+    typeof coin === "string" &&
+    SUPPORTED_COINS.some((c) => c.id === coin)
+  );
+}
+
+/** Recursively sort object keys per NOWPayments IPN canonical JSON spec. */
+export function sortObjectDeep(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(sortObjectDeep);
+  }
+  if (value !== null && typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    return Object.keys(obj)
+      .sort()
+      .reduce((acc: Record<string, unknown>, key) => {
+        acc[key] = sortObjectDeep(obj[key]);
+        return acc;
+      }, {});
+  }
+  return value;
+}
+
 /** Create a payment invoice via NOWPayments */
 export async function createCryptoInvoice(params: {
-  priceAmount: number; // in USD
+  priceAmount: number;
   payCurrency: SupportedCoin;
   orderId: string;
   orderDescription: string;
@@ -75,7 +96,6 @@ export async function createCryptoInvoice(params: {
   }
 
   const data = await res.json();
-
   return {
     invoiceId: data.id as string,
     invoiceUrl: data.invoice_url as string,
@@ -83,26 +103,22 @@ export async function createCryptoInvoice(params: {
   };
 }
 
-/** Verify NOWPayments IPN webhook signature */
+/** Verify NOWPayments IPN webhook signature using recursive key sort and constant-time comparison */
 export function verifyNowPaymentsSignature(
   body: Record<string, unknown>,
   signature: string
 ): boolean {
   const secret = process.env.NOWPAYMENTS_IPN_SECRET;
-  if (!secret) return false;
+  if (!secret || !signature || typeof signature !== "string") return false;
 
-  // Sort keys alphabetically and create JSON string
-  const sorted = Object.keys(body)
-    .sort()
-    .reduce((acc: Record<string, unknown>, key) => {
-      acc[key] = body[key];
-      return acc;
-    }, {});
-
-  const hmac = crypto
+  const sorted = sortObjectDeep(body);
+  const hmacHex = crypto
     .createHmac("sha512", secret)
     .update(JSON.stringify(sorted))
     .digest("hex");
 
-  return hmac === signature;
+  const expected = Buffer.from(hmacHex, "utf8");
+  const provided = Buffer.from(signature.trim().toLowerCase(), "utf8");
+  if (expected.length !== provided.length) return false;
+  return crypto.timingSafeEqual(expected, provided);
 }

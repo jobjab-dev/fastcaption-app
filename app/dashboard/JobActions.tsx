@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
+import { useLocale } from "@/app/components/LocaleProvider";
 
 interface JobActionsProps {
   jobId: string;
@@ -8,24 +10,21 @@ interface JobActionsProps {
   status: string;
 }
 
-type DownloadType = "json" | "srt" | "txt" | "ass-pause-portrait" | "ass-pause-landscape" | "ass-word-portrait" | "ass-word-landscape";
-
-const MENU_ITEMS: { key: DownloadType; icon: string; label: string; group: string }[] = [
-  { key: "json", icon: "📄", label: "JSON (word timestamps)", group: "ไฟล์ข้อความ" },
-  { key: "srt", icon: "📝", label: "SRT (SubRip)", group: "ไฟล์ข้อความ" },
-  { key: "txt", icon: "📃", label: "TXT (Plain Text)", group: "ไฟล์ข้อความ" },
-  { key: "ass-pause-portrait", icon: "📱", label: "ASS แนวตั้ง (Pause)", group: "ซับไทเทิล ASS" },
-  { key: "ass-pause-landscape", icon: "🖥️", label: "ASS แนวนอน (Pause)", group: "ซับไทเทิล ASS" },
-  { key: "ass-word-portrait", icon: "📱", label: "ASS แนวตั้ง (ทีละคำ)", group: "ซับไทเทิล ASS" },
-  { key: "ass-word-landscape", icon: "🖥️", label: "ASS แนวนอน (ทีละคำ)", group: "ซับไทเทิล ASS" },
-];
+type DownloadType =
+  | "json"
+  | "srt"
+  | "txt"
+  | "ass-pause-portrait"
+  | "ass-pause-landscape"
+  | "ass-word-portrait"
+  | "ass-word-landscape";
 
 export default function JobActions({ jobId, fileName, status }: JobActionsProps) {
+  const { isThai } = useLocale();
   const [open, setOpen] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close menu on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -40,26 +39,60 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
 
   const baseName = fileName.replace(/\.[^.]+$/, "");
 
+  const textGroup = isThai ? "ไฟล์ข้อความ" : "Transcript Files";
+  const assGroup = isThai ? "ซับไทเทิล ASS" : "ASS Subtitles";
+  const menuItems: { key: DownloadType; icon: string; label: string; group: string }[] = [
+    { key: "json", icon: "📄", label: "JSON (word timestamps)", group: textGroup },
+    { key: "srt", icon: "📝", label: "SRT (SubRip)", group: textGroup },
+    { key: "txt", icon: "📃", label: "TXT (Plain Text)", group: textGroup },
+    {
+      key: "ass-pause-portrait",
+      icon: "📱",
+      label: isThai ? "ASS แนวตั้ง (Pause)" : "ASS Portrait (Pause)",
+      group: assGroup,
+    },
+    {
+      key: "ass-pause-landscape",
+      icon: "🖥️",
+      label: isThai ? "ASS แนวนอน (Pause)" : "ASS Landscape (Pause)",
+      group: assGroup,
+    },
+    {
+      key: "ass-word-portrait",
+      icon: "📱",
+      label: isThai ? "ASS แนวตั้ง (ทีละคำ)" : "ASS Portrait (Word)",
+      group: assGroup,
+    },
+    {
+      key: "ass-word-landscape",
+      icon: "🖥️",
+      label: isThai ? "ASS แนวนอน (ทีละคำ)" : "ASS Landscape (Word)",
+      group: assGroup,
+    },
+  ];
+
+  const groups = menuItems.reduce((acc, item) => {
+    if (!acc[item.group]) acc[item.group] = [];
+    acc[item.group].push(item);
+    return acc;
+  }, {} as Record<string, typeof menuItems>);
+
   const downloadBlob = (blob: Blob, name: string) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = name;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleDownload = async (type: DownloadType) => {
     setDownloading(type);
     try {
       let url: string;
-
       if (type.startsWith("ass-")) {
-        // Parse: ass-{mode}-{orientation}
         const parts = type.split("-");
-        const assMode = parts[1];
-        const orientation = parts[2];
-        url = `/api/jobs/${jobId}/download?type=ass&mode=${assMode}&orientation=${orientation}`;
+        url = `/api/jobs/${jobId}/download?type=ass&mode=${parts[1]}&orientation=${parts[2]}`;
       } else {
         url = `/api/jobs/${jobId}/download?type=${type}`;
       }
@@ -71,29 +104,48 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
       }
 
       const blob = await res.blob();
-      // Extract filename from Content-Disposition header
       const disposition = res.headers.get("Content-Disposition") || "";
-      const filenameMatch = disposition.match(/filename="?(.+?)"?$/);
-      const downloadName = filenameMatch ? filenameMatch[1] : `${baseName}.${type.split("-")[0]}`;
-      
+      const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+      const asciiMatch = disposition.match(/filename="([^"]+)"/i);
+      const downloadName = utf8Match
+        ? decodeURIComponent(utf8Match[1])
+        : asciiMatch
+          ? asciiMatch[1]
+          : `${baseName}.${type.split("-")[0]}`;
+
       downloadBlob(blob, downloadName);
       setOpen(false);
     } catch (err) {
-      alert(`ดาวน์โหลดล้มเหลว: ${err}`);
+      alert(`${isThai ? "ดาวน์โหลดล้มเหลว" : "Download failed"}: ${err}`);
     } finally {
       setDownloading(null);
     }
   };
 
-  // Group menu items
-  const groups = MENU_ITEMS.reduce((acc, item) => {
-    if (!acc[item.group]) acc[item.group] = [];
-    acc[item.group].push(item);
-    return acc;
-  }, {} as Record<string, typeof MENU_ITEMS>);
-
   return (
-    <div ref={menuRef} style={{ position: "relative" }}>
+    <div ref={menuRef} style={{ position: "relative", display: "flex", alignItems: "center", gap: "6px" }}>
+      <Link
+        href={`/editor?jobId=${encodeURIComponent(jobId)}`}
+        title={isThai ? "เปิดในหน้าตัดต่อ" : "Open in Studio"}
+        style={{
+          height: "36px",
+          padding: "0 10px",
+          borderRadius: "8px",
+          border: "1px solid rgba(249,115,22,0.35)",
+          background: "rgba(249,115,22,0.1)",
+          color: "var(--accent-light)",
+          fontSize: "0.78rem",
+          fontWeight: 600,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "4px",
+          textDecoration: "none",
+          whiteSpace: "nowrap",
+        }}
+      >
+        ✂️ {isThai ? "ตัดต่อ" : "Edit"}
+      </Link>
+
       <button
         onClick={() => setOpen(!open)}
         aria-label="Download options"
@@ -135,9 +187,7 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
         >
           {Object.entries(groups).map(([groupName, items], gi) => (
             <div key={groupName}>
-              {gi > 0 && (
-                <div style={{ height: "1px", background: "var(--border)", margin: "0" }} />
-              )}
+              {gi > 0 && <div style={{ height: "1px", background: "var(--border)" }} />}
               <div
                 style={{
                   padding: "8px 14px 4px",
@@ -186,27 +236,4 @@ export default function JobActions({ jobId, fileName, status }: JobActionsProps)
       )}
     </div>
   );
-}
-
-/** Convert WhisperX segments to SRT format */
-function jsonToSrt(segments: { start: number; end: number; text: string }[]): string {
-  return segments
-    .map((seg, i) => {
-      const start = formatSrtTime(seg.start);
-      const end = formatSrtTime(seg.end);
-      return `${i + 1}\n${start} --> ${end}\n${seg.text.trim()}\n`;
-    })
-    .join("\n");
-}
-
-function formatSrtTime(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  const ms = Math.round((seconds % 1) * 1000);
-  return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms, 3)}`;
-}
-
-function pad(n: number, len = 2): string {
-  return n.toString().padStart(len, "0");
 }

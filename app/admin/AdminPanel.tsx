@@ -342,7 +342,10 @@ export default function AdminPanel() {
               </>
             ) : (
               <>
-                ✨ เพิ่ม {credits ? `${parseInt(credits).toLocaleString()} เครดิต` : "เครดิต"}
+                ✨ เพิ่ม{" "}
+                {credits && Number.isFinite(parseInt(credits, 10)) && parseInt(credits, 10) > 0
+                  ? `${parseInt(credits, 10).toLocaleString()} เครดิต`
+                  : "เครดิต"}
               </>
             )}
           </button>

@@ -1,79 +1,134 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
 import { createSupabaseBrowserClient } from "@/app/lib/supabase/client";
-import type { User } from "@supabase/supabase-js";
 import { useLocale } from "@/app/components/LocaleProvider";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const [loading, setLoading] = useState<string | null>(null);
-  const [checking, setChecking] = useState(true);
-  const supabase = createSupabaseBrowserClient();
-  const { t } = useLocale();
+function sanitizeRedirect(raw: string | null): string {
+  if (!raw) return "/dashboard";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return "/dashboard";
+  }
+  return trimmed;
+}
 
-  // Email form state
+function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [loading, setLoading] = useState<string | null>(null);
+  const [supabase] = useState(() => createSupabaseBrowserClient());
+  const [checking, setChecking] = useState(() => Boolean(supabase));
+  const { t, isThai } = useLocale();
+
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [emailSent, setEmailSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  const errorParam = searchParams.get("error");
+  const redirectTo = sanitizeRedirect(searchParams.get("redirectTo"));
+
+  const initialError = (() => {
+    if (!errorParam) return null;
+    if (errorParam === "exchange_failed" || errorParam === "auth_failed") {
+      return isThai
+        ? "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+        : "Sign-in failed. Please try again.";
+    }
+    if (errorParam === "timeout") {
+      return isThai
+        ? "ลิงก์หมดอายุหรือใช้เวลานานเกินไป กรุณาขอลิงก์ใหม่"
+        : "Sign-in timed out. Please request a new link.";
+    }
+    return isThai ? "เกิดข้อผิดพลาดในการเข้าสู่ระบบ" : "Authentication error.";
+  })();
+
+  const [error, setError] = useState<string | null>(initialError);
 
   useEffect(() => {
+    if (!supabase) return;
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
-        router.replace("/dashboard");
+        router.replace(redirectTo);
       } else {
         setChecking(false);
       }
     });
-  }, [router, supabase.auth]);
+  }, [router, redirectTo, supabase]);
 
   if (checking) {
     return (
-      <div className="page" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "calc(100vh - 60px)" }}>
+      <div
+        className="page"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: "calc(100vh - 60px)",
+        }}
+      >
         <span className="spinner spinner-lg" />
       </div>
     );
   }
 
-  // ── Google OAuth ──
   const handleGoogle = async () => {
     setError(null);
+    if (!supabase) {
+      setError(
+        isThai
+          ? "ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_ANON_KEY ใน .env"
+          : "NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are not configured in .env."
+      );
+      return;
+    }
     setLoading("google");
-    const { error } = await supabase.auth.signInWithOAuth({
+    const callbackUrl = new URL("/api/auth/callback", window.location.origin);
+    callbackUrl.searchParams.set("redirectTo", redirectTo);
+    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/api/auth/callback`,
+        redirectTo: callbackUrl.toString(),
       },
     });
-    if (error) {
-      setError(error.message);
+    if (oauthErr) {
+      setError(oauthErr.message);
       setLoading(null);
     }
   };
 
-  // ── Email Magic Link ──
   const handleEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!supabase) {
+      setError(
+        isThai
+          ? "ยังไม่ได้ตั้งค่า NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_ANON_KEY ใน .env"
+          : "NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are not configured in .env."
+      );
+      return;
+    }
     if (!email.trim()) return;
     if (!fullName.trim()) {
       setError(t("login.nameRequired"));
       return;
     }
     setLoading("email");
-    const { error } = await supabase.auth.signInWithOtp({
+    const callbackUrl = new URL("/auth/callback", window.location.origin);
+    callbackUrl.searchParams.set("redirectTo", redirectTo);
+    const { error: otpErr } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: callbackUrl.toString(),
         data: {
           full_name: fullName.trim(),
         },
       },
     });
-    if (error) {
-      setError(error.message);
+    if (otpErr) {
+      setError(otpErr.message);
     } else {
       setEmailSent(true);
     }
@@ -81,9 +136,25 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="page" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "calc(100vh - 60px)" }}>
-      <div className="card" style={{ width: "100%", maxWidth: "420px", padding: "40px", textAlign: "center" }}>
-        {/* Header */}
+    <div
+      className="page"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        minHeight: "calc(100vh - 60px)",
+      }}
+    >
+      <div
+        className="card"
+        style={{
+          width: "100%",
+          maxWidth: "420px",
+          padding: "40px",
+          textAlign: "center",
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/android-chrome-192x192.png"
           alt="FastCaption"
@@ -96,7 +167,6 @@ export default function LoginPage() {
           {t("login.desc")}
         </p>
 
-        {/* ── Google Button ── */}
         <button
           id="login-google"
           className="btn btn-primary btn-lg"
@@ -105,31 +175,37 @@ export default function LoginPage() {
           disabled={loading !== null}
         >
           {loading === "google" ? (
-            <><span className="spinner" /> {t("login.loading")}</>
+            <>
+              <span className="spinner" /> {t("login.loading")}
+            </>
           ) : (
             <>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style={{ flexShrink: 0 }}>
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
               </svg>
               {t("login.google")}
             </>
           )}
         </button>
 
-        {/* ── Divider ── */}
-        <div style={{
-          display: "flex", alignItems: "center", gap: "12px",
-          margin: "0 0 20px 0", color: "var(--text-muted)", fontSize: "0.8rem",
-        }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            margin: "0 0 20px 0",
+            color: "var(--text-muted)",
+            fontSize: "0.8rem",
+          }}
+        >
           <div style={{ flex: 1, height: "1px", background: "var(--border)" }} />
           {t("login.or")}
           <div style={{ flex: 1, height: "1px", background: "var(--border)" }} />
         </div>
 
-        {/* ── Email Form ── */}
         {emailSent ? (
           <div className="alert alert-success" style={{ textAlign: "left" }}>
             ✉️ {t("login.emailSentDesc")}
@@ -165,7 +241,9 @@ export default function LoginPage() {
               disabled={loading !== null || !email.trim()}
             >
               {loading === "email" ? (
-                <><span className="spinner" /> {t("login.loading")}</>
+                <>
+                  <span className="spinner" /> {t("login.loading")}
+                </>
               ) : (
                 <>✉️ {t("login.emailSubmit")}</>
               )}
@@ -173,19 +251,49 @@ export default function LoginPage() {
           </form>
         )}
 
-        {/* Error */}
         {error && (
           <div className="alert alert-error" style={{ marginTop: "14px", textAlign: "left", fontSize: "0.88rem" }}>
             {error}
           </div>
         )}
 
-        {/* Footer */}
-        <p style={{ marginTop: "24px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
-          {t("login.terms")}<br />
-          <strong style={{ color: "var(--accent-light)" }}>{t("login.bonus", { credits: "5,000 credits" })}</strong>
+        <p style={{ marginTop: "24px", fontSize: "0.8rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
+          {t("login.terms")}{" "}
+          <Link href="/terms" style={{ color: "var(--accent-light)", textDecoration: "underline" }}>
+            {isThai ? "ข้อกำหนดการใช้งาน" : "Terms of Service"}
+          </Link>
+          {" & "}
+          <Link href="/privacy" style={{ color: "var(--accent-light)", textDecoration: "underline" }}>
+            {isThai ? "นโยบายความเป็นส่วนตัว" : "Privacy Policy"}
+          </Link>
+          <br />
+          <strong style={{ color: "var(--accent-light)" }}>
+            {t("login.bonus", { credits: "5,000 credits" })}
+          </strong>
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div
+          className="page"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            minHeight: "calc(100vh - 60px)",
+          }}
+        >
+          <span className="spinner spinner-lg" />
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

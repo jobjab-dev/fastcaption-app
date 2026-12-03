@@ -13,7 +13,7 @@ const faq = [
   { q: "How do I add subtitles to Instagram Reels?", a: "Upload your Reel video to FastCaption, let AI transcribe it, then download the ASS or SRT subtitle file. Import it into your video editor (CapCut, Premiere Pro, etc.), burn the subtitles in, and upload to Instagram." },
   { q: "Does Instagram support subtitle files?", a: "Instagram doesn't support uploading separate subtitle files. You need to burn the subtitles into the video itself. FastCaption's ASS export with styled word-by-word effects makes your Reels look professional when burned in." },
   { q: "Do subtitles really improve Reels engagement?", a: "Yes! Studies show that Reels with captions get up to 40% more watch time and significantly higher engagement. Most users browse Instagram with sound off." },
-  { q: "How much does it cost?", a: "Free 5,000 credits to start (≈25 min). Additional credits from ฿49 — cheapest in the market. No subscription." },
+  { q: "How much does it cost?", a: "Free 5,000 credits to start (≈25 min). Additional packs start at ฿99 ($2.99) for 50,000 credits (5x promo). No subscription." },
   { q: "ใส่ซับ Instagram Reels ยังไง?", a: "อัปโหลดวิดีโอ Reels ใน FastCaption ดาวน์โหลดไฟล์ ASS หรือ SRT ใส่ใน CapCut หรือ Premiere Pro แล้วอัปโหลดขึ้น Instagram ได้เลย" },
 ];
 
@@ -49,7 +49,7 @@ export default function AddSubtitlesToReelsPage() {
         <div className="container">
           <div className="section-header"><h2 className="section-title">How to Add Subtitles to Reels</h2></div>
           <div className="steps-grid">
-            <div className="step-card"><div className="step-num">1</div><div className="step-icon">📤</div><h3 className="step-title">Upload Your Reel</h3><p className="step-desc">Upload your Instagram Reel video (MP4, MOV). Supports up to 2GB files.</p></div>
+            <div className="step-card"><div className="step-num">1</div><div className="step-icon">📤</div><h3 className="step-title">Upload Your Reel</h3><p className="step-desc">Upload your Instagram Reel video (MP4, MOV). Supports audio/video files up to 50MB (videos auto-convert to MP3).</p></div>
             <div className="step-card"><div className="step-num">2</div><div className="step-icon">✨</div><h3 className="step-title">AI Creates Subtitles</h3><p className="step-desc">WhisperX transcribes with perfect accuracy. Download portrait ASS or SRT subtitles.</p></div>
             <div className="step-card"><div className="step-num">3</div><div className="step-icon">🎬</div><h3 className="step-title">Burn In &amp; Upload</h3><p className="step-desc">Import subtitles into CapCut or Premiere, burn them in, and post your captioned Reel.</p></div>
           </div>

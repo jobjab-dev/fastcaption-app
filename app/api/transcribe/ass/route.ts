@@ -2,15 +2,35 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/app/lib/auth-helpers";
 import { prisma } from "@/app/lib/db";
 import { generateAss } from "@/app/lib/worker";
+import {
+  safeContentDisposition,
+  sanitizeAssString,
+  validateAssColor,
+} from "@/app/lib/security";
+
+const MAX_JSON_BYTES = 5 * 1024 * 1024;
+const MAX_SEGMENTS = 10000;
+const VALID_MODES = new Set(["pause", "word", "smart"]);
+const VALID_ORIENTATIONS = new Set(["portrait", "landscape"]);
+
+function clampInt(val: unknown, min: number, max: number): number | undefined {
+  if (val === null || val === undefined || val === "") return undefined;
+  const n = typeof val === "number" ? val : parseInt(String(val), 10);
+  if (!Number.isFinite(n)) return undefined;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function parseBool(val: unknown): boolean | undefined {
+  if (val === null || val === undefined || val === "") return undefined;
+  if (typeof val === "boolean") return val;
+  if (val === "true" || val === "1") return true;
+  if (val === "false" || val === "0") return false;
+  return undefined;
+}
 
 /**
  * POST /api/transcribe/ass
- * 
- * Convert JSON to ASS subtitle. Two modes:
- * 1. From existing job: send { jobId, assMode, orientation }
- * 2. From uploaded JSON: send multipart with "jsonFile" + options
- * 
- * This is FREE — no credits needed (CPU only, no GPU)
+ * Convert transcript JSON to ASS subtitle (free, CPU-only + optional Gemini pause split).
  */
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
@@ -27,7 +47,6 @@ export async function POST(request: NextRequest) {
     let maxChars: number | undefined;
     let fileName = "subtitle";
 
-    // Font style options
     let fontName: string | undefined;
     let fontSize: number | undefined;
     let primaryColor: string | undefined;
@@ -40,71 +59,85 @@ export async function POST(request: NextRequest) {
     let alignment: number | undefined;
     let marginV: number | undefined;
 
-    /** Helper to extract font params from a key-value source */
-    const extractFontParams = (get: (k: string) => string | null) => {
-      if (get("fontName")) fontName = get("fontName")!;
-      if (get("fontSize")) fontSize = parseInt(get("fontSize")!, 10);
-      if (get("primaryColor")) primaryColor = get("primaryColor")!;
-      if (get("outlineColor")) outlineColor = get("outlineColor")!;
-      if (get("backColor")) backColor = get("backColor")!;
-      if (get("outlineWidth")) outlineWidth = parseInt(get("outlineWidth")!, 10);
-      if (get("shadowDepth")) shadowDepth = parseInt(get("shadowDepth")!, 10);
-      if (get("bold")) bold = get("bold") === "true" || get("bold") === "1";
-      if (get("italic")) italic = get("italic") === "true" || get("italic") === "1";
-      if (get("alignment")) alignment = parseInt(get("alignment")!, 10);
-      if (get("marginV")) marginV = parseInt(get("marginV")!, 10);
+    const extractFontParams = (get: (k: string) => unknown) => {
+      const rawFont = get("fontName");
+      if (typeof rawFont === "string" && rawFont.trim()) {
+        fontName = sanitizeAssString(rawFont, "Arial", 64);
+      }
+      fontSize = clampInt(get("fontSize"), 16, 160);
+      const pColor = get("primaryColor");
+      if (typeof pColor === "string") primaryColor = validateAssColor(pColor, "&H00FFFFFF");
+      const oColor = get("outlineColor");
+      if (typeof oColor === "string") outlineColor = validateAssColor(oColor, "&H00111111");
+      const bColor = get("backColor");
+      if (typeof bColor === "string") backColor = validateAssColor(bColor, "&H90000000");
+      outlineWidth = clampInt(get("outlineWidth"), 0, 12);
+      shadowDepth = clampInt(get("shadowDepth"), 0, 10);
+      bold = parseBool(get("bold"));
+      italic = parseBool(get("italic"));
+      alignment = clampInt(get("alignment"), 1, 9);
+      marginV = clampInt(get("marginV"), 0, 600);
     };
 
     if (contentType.includes("multipart/form-data")) {
-      // Mode 2: Uploaded JSON file
       const formData = await request.formData();
       const jsonFile = formData.get("jsonFile") as File | null;
-      assMode = (formData.get("assMode") as "pause" | "word" | "smart") || "pause";
-      orientation = (formData.get("orientation") as "portrait" | "landscape") || "portrait";
-      language = (formData.get("language") as string) || "th";
-      const maxCharsStr = formData.get("maxChars") as string;
-      if (maxCharsStr) maxChars = parseInt(maxCharsStr, 10);
-      extractFontParams((k) => formData.get(k) as string | null);
+      const rawMode = (formData.get("assMode") as string) || "pause";
+      const rawOrient = (formData.get("orientation") as string) || "portrait";
+      assMode = VALID_MODES.has(rawMode) ? (rawMode as typeof assMode) : "pause";
+      orientation = VALID_ORIENTATIONS.has(rawOrient)
+        ? (rawOrient as typeof orientation)
+        : "portrait";
+      language = sanitizeAssString((formData.get("language") as string) || "th", "th", 12);
+      maxChars = clampInt(formData.get("maxChars"), 6, 80);
+      extractFontParams((k) => formData.get(k));
 
       if (!jsonFile) {
-        // Try jobId mode from form data
         const jobId = formData.get("jobId") as string;
         if (!jobId) {
-          return NextResponse.json({ error: "No JSON file or jobId provided" }, { status: 400 });
+          return NextResponse.json(
+            { error: "No JSON file or jobId provided" },
+            { status: 400 }
+          );
         }
-
         const job = await prisma.job.findFirst({
           where: { id: jobId, userId: user.id, status: "done" },
         });
         if (!job?.resultJson) {
-          return NextResponse.json({ error: "Job result not available" }, { status: 404 });
+          return NextResponse.json(
+            { error: "Job result not available" },
+            { status: 404 }
+          );
         }
         jsonContent = job.resultJson;
         fileName = job.fileName.replace(/\.[^.]+$/, "");
       } else {
-        // Read uploaded JSON
+        if (jsonFile.size > MAX_JSON_BYTES) {
+          return NextResponse.json(
+            { error: "JSON file exceeds 5MB limit" },
+            { status: 400 }
+          );
+        }
         const buffer = await jsonFile.arrayBuffer();
         jsonContent = new TextDecoder("utf-8").decode(buffer);
         fileName = jsonFile.name.replace(/\.json$/i, "");
-
-        // Validate JSON
-        try {
-          const data = JSON.parse(jsonContent);
-          if (!data.segments) {
-            return NextResponse.json({ error: "Invalid JSON: missing 'segments'" }, { status: 400 });
-          }
-        } catch {
-          return NextResponse.json({ error: "Invalid JSON file" }, { status: 400 });
-        }
       }
     } else {
-      // JSON body mode
-      const body = await request.json();
+      const rawBodyText = await request.text();
+      if (Buffer.byteLength(rawBodyText, "utf8") > MAX_JSON_BYTES) {
+        return NextResponse.json(
+          { error: "Request body exceeds 5MB limit" },
+          { status: 400 }
+        );
+      }
+      const body = JSON.parse(rawBodyText);
       const { jobId } = body;
-      assMode = body.assMode || "pause";
-      orientation = body.orientation || "portrait";
-      language = body.language || "th";
-      if (body.maxChars) maxChars = parseInt(body.maxChars, 10);
+      const rawMode = body.assMode || "pause";
+      const rawOrient = body.orientation || "portrait";
+      assMode = VALID_MODES.has(rawMode) ? rawMode : "pause";
+      orientation = VALID_ORIENTATIONS.has(rawOrient) ? rawOrient : "portrait";
+      language = sanitizeAssString(body.language || "th", "th", 12);
+      maxChars = clampInt(body.maxChars, 6, 80);
       extractFontParams((k) => body[k] ?? null);
 
       if (!jobId) {
@@ -115,13 +148,34 @@ export async function POST(request: NextRequest) {
         where: { id: jobId, userId: user.id, status: "done" },
       });
       if (!job?.resultJson) {
-        return NextResponse.json({ error: "Job result not available" }, { status: 404 });
+        return NextResponse.json(
+          { error: "Job result not available" },
+          { status: 404 }
+        );
       }
       jsonContent = job.resultJson;
       fileName = job.fileName.replace(/\.[^.]+$/, "");
     }
 
-    // Generate ASS — pure in-memory, no filesystem (AI-enhanced for pause mode)
+    let parsed: { segments?: unknown[] };
+    try {
+      parsed = JSON.parse(jsonContent);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON file" }, { status: 400 });
+    }
+    if (!Array.isArray(parsed?.segments)) {
+      return NextResponse.json(
+        { error: "Invalid JSON: missing 'segments' array" },
+        { status: 400 }
+      );
+    }
+    if (parsed.segments.length > MAX_SEGMENTS) {
+      return NextResponse.json(
+        { error: `Too many segments (max ${MAX_SEGMENTS})` },
+        { status: 400 }
+      );
+    }
+
     const result = await generateAss(jsonContent, {
       mode: assMode,
       orientation,
@@ -141,13 +195,16 @@ export async function POST(request: NextRequest) {
     });
 
     if (!result.success || !result.content) {
-      return NextResponse.json({ error: result.error || "ASS generation failed" }, { status: 500 });
+      return NextResponse.json(
+        { error: result.error || "ASS generation failed" },
+        { status: 500 }
+      );
     }
 
     return new NextResponse(result.content, {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
-        "Content-Disposition": `attachment; filename="subtitle.ass"; filename*=UTF-8''${encodeURIComponent(fileName)}.ass`,
+        "Content-Disposition": safeContentDisposition(fileName, "ass"),
       },
     });
   } catch (error) {

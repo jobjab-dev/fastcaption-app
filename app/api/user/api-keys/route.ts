@@ -1,7 +1,8 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/app/lib/auth-helpers";
 import { prisma } from "@/app/lib/db";
-import crypto from "crypto";
+import { hashApiKey } from "@/app/lib/security";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -22,11 +23,17 @@ export async function GET() {
       },
     });
 
-    // Mask keys for display: keep first 4 and last 4, e.g., fc-XXXX...XXXX
-    const maskedKeys = apiKeys.map(k => ({
-      ...k,
-      key: k.key.length > 12 ? `${k.key.substring(0, 6)}...${k.key.substring(k.key.length - 4)}` : "fc-hidden",
-      fullKey: null, // Full key is only returned on creation
+    const maskedKeys = apiKeys.map((k) => ({
+      id: k.id,
+      name: k.name,
+      key: k.key.startsWith("sha256:")
+        ? `fc-••••••${k.id.slice(-4)}`
+        : k.key.length > 12
+          ? `${k.key.substring(0, 6)}...${k.key.substring(k.key.length - 4)}`
+          : "fc-hidden",
+      createdAt: k.createdAt,
+      lastUsed: k.lastUsed,
+      fullKey: null,
     }));
 
     return NextResponse.json({ apiKeys: maskedKeys });
@@ -43,34 +50,45 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { name = "Default Key" } = await request.json().catch(() => ({}));
-    
-    // Check limit (e.g. max 5 keys per user)
-    const count = await prisma.apiKey.count({ where: { userId: user.id } });
-    if (count >= 5) {
-      return NextResponse.json({ error: "You can only have up to 5 API keys." }, { status: 400 });
+    const body = await request.json().catch(() => ({}));
+    const rawName = typeof body?.name === "string" ? body.name.trim() : "";
+    const cleanName = rawName.slice(0, 50) || "Default Key";
+
+    const rawKey = `fc-${crypto.randomBytes(24).toString("hex")}`;
+    const hashedKey = hashApiKey(rawKey);
+
+    const created = await prisma.$transaction(
+      async (tx) => {
+        const count = await tx.apiKey.count({ where: { userId: user.id } });
+        if (count >= 5) {
+          return null;
+        }
+        return tx.apiKey.create({
+          data: {
+            key: hashedKey,
+            name: cleanName,
+            userId: user.id,
+          },
+        });
+      },
+      { isolationLevel: "Serializable" }
+    );
+
+    if (!created) {
+      return NextResponse.json(
+        { error: "You can only have up to 5 API keys." },
+        { status: 400 }
+      );
     }
 
-    // Generate a secure key: fc- (fastcaption) + 32 random hex chars
-    const randomBytes = crypto.randomBytes(16).toString("hex");
-    const newKeyString = `fc-${randomBytes}`;
-
-    const newKey = await prisma.apiKey.create({
-      data: {
-        key: newKeyString,
-        name: name.trim().substring(0, 50) || "Default Key",
-        userId: user.id,
-      },
-    });
-
-    return NextResponse.json({ 
+    return NextResponse.json({
       apiKey: {
-        id: newKey.id,
-        name: newKey.name,
-        key: newKey.key, // Only returned fully once on creation!
-        createdAt: newKey.createdAt,
-        lastUsed: newKey.lastUsed,
-      } 
+        id: created.id,
+        name: created.name,
+        key: rawKey, // Returned once on creation; only SHA-256 hash is stored
+        createdAt: created.createdAt,
+        lastUsed: created.lastUsed,
+      },
     });
   } catch (error) {
     console.error("[api-keys] POST Error:", error);
@@ -85,15 +103,15 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    const { id } = await request.json().catch(() => ({}));
+    const body = await request.json().catch(() => ({}));
+    const id = typeof body?.id === "string" ? body.id.trim() : "";
     if (!id) {
       return NextResponse.json({ error: "Missing key ID" }, { status: 400 });
     }
 
-    // Delete only if it belongs to the user
     await prisma.apiKey.deleteMany({
       where: {
-        id: id,
+        id,
         userId: user.id,
       },
     });

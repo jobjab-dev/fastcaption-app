@@ -17,6 +17,7 @@ interface PricingPackage {
   surchargePercent: number;
   isTHB: boolean;
   cryptoPriceUsd: string;
+  originalUsdPrice?: string;
   discountPrice: string;
   discountLabel: string;
   originalPrice: string;
@@ -67,16 +68,6 @@ const NETWORK_COLORS: Record<string, string> = {
   "DOGE": "#c2a633",
 };
 
-const THAI_METHODS = [
-  { id: "promptpay", name: "PromptPay QR", nameEN: "PromptPay", logo: "https://raw.githubusercontent.com/casperstack/thai-banks-logo/master/icons/PromptPay.png", color: "#003b71" },
-  { id: "truemoney_jumpapp", name: "TrueMoney Wallet", nameEN: "TrueMoney", logo: "https://raw.githubusercontent.com/casperstack/thai-banks-logo/master/icons/TrueMoney.png", color: "#ef4123" },
-  { id: "rabbit_linepay", name: "Rabbit LINE Pay", nameEN: "LINE Pay", logo: "https://scdn.line-apps.com/n/line_regulation/files/ver2/LINE_Icon.png", color: "#06c755" },
-  { id: "mobile_banking_scb", name: "SCB Easy", nameEN: "SCB", logo: "https://raw.githubusercontent.com/casperstack/thai-banks-logo/master/icons/SCB.png", color: "#4e2a84" },
-  { id: "mobile_banking_kbank", name: "K PLUS", nameEN: "KBank", logo: "https://raw.githubusercontent.com/casperstack/thai-banks-logo/master/icons/KBANK.png", color: "#138f2d" },
-  { id: "mobile_banking_bbl", name: "Bangkok Bank", nameEN: "BBL", logo: "https://raw.githubusercontent.com/casperstack/thai-banks-logo/master/icons/BBL.png", color: "#1e3a8a" },
-  { id: "mobile_banking_bay", name: "Krungsri (KMA)", nameEN: "BAY", logo: "https://raw.githubusercontent.com/casperstack/thai-banks-logo/master/icons/BAY.png", color: "#ffc107" },
-  { id: "mobile_banking_ktb", name: "Krungthai NEXT", nameEN: "KTB", logo: "https://raw.githubusercontent.com/casperstack/thai-banks-logo/master/icons/KTB.png", color: "#00a0e4" },
-];
 
 interface CryptoCoin {
   id: string;
@@ -411,176 +402,6 @@ function NetworkBadge({ network }: { network: string }) {
   );
 }
 
-// ── Thai Payment Selector Component ──
-function ThaiPaymentSelector({
-  selectedMethod,
-  onSelect,
-}: {
-  selectedMethod: string;
-  onSelect: (id: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const selected = THAI_METHODS.find((m) => m.id === selectedMethod);
-
-  useEffect(() => {
-    if (open && searchRef.current) searchRef.current.focus();
-  }, [open]);
-
-  return (
-    <div style={{ maxWidth: "400px", margin: "0 auto" }}>
-      {/* Trigger */}
-      <button
-        onClick={() => setOpen(true)}
-        style={{
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
-          padding: "12px 16px",
-          borderRadius: "12px",
-          border: "1px solid var(--border)",
-          background: "var(--bg-card)",
-          cursor: "pointer",
-          color: "var(--text-primary)",
-          fontSize: "0.95rem",
-          transition: "all 0.2s ease",
-        }}
-      >
-        <Image
-          src={selected?.logo || ""}
-          alt={selected?.name || ""}
-          width={28}
-          height={28}
-          style={{ borderRadius: "6px", objectFit: "contain" }}
-          unoptimized
-        />
-        <div style={{ flex: 1, textAlign: "left" }}>
-          <span style={{ fontWeight: 600 }}>{selected?.name}</span>
-        </div>
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-          <path d="M2 4L6 8L10 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </button>
-
-      {/* Modal */}
-      {open && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0, left: 0, right: 0, bottom: 0,
-            background: "rgba(0,0,0,0.6)",
-            backdropFilter: "blur(4px)",
-            zIndex: 9999,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "24px",
-          }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setOpen(false);
-          }}
-        >
-          <div style={{
-            background: "var(--bg-card)",
-            border: "1px solid var(--border)",
-            borderRadius: "16px",
-            boxShadow: "0 24px 64px rgba(0,0,0,0.5)",
-            width: "100%",
-            maxWidth: "440px",
-            overflow: "hidden",
-            animation: "fadeInScale 0.15s ease-out",
-          }}>
-            {/* Header */}
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "16px 20px",
-              borderBottom: "1px solid var(--border)",
-            }}>
-              <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700 }}>Select Payment Method</h3>
-              <button
-                onClick={() => setOpen(false)}
-                style={{
-                  background: "none", border: "none",
-                  color: "var(--text-muted)", cursor: "pointer",
-                  fontSize: "1.2rem", padding: "4px", lineHeight: 1,
-                }}
-              >✕</button>
-            </div>
-
-            {/* Method List */}
-            <div style={{ padding: "8px 0" }}>
-              {THAI_METHODS.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => { onSelect(m.id); setOpen(false); }}
-                  style={{
-                    width: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "14px",
-                    padding: "12px 20px",
-                    border: "none",
-                    background: selectedMethod === m.id ? "rgba(249, 115, 22, 0.12)" : "transparent",
-                    cursor: "pointer",
-                    color: "var(--text-primary)",
-                    fontSize: "0.95rem",
-                    transition: "background 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (selectedMethod !== m.id) e.currentTarget.style.background = "var(--surface-2)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = selectedMethod === m.id ? "rgba(249, 115, 22, 0.12)" : "transparent";
-                  }}
-                >
-                  <div style={{
-                    width: 36, height: 36,
-                    borderRadius: "8px",
-                    overflow: "hidden",
-                    flexShrink: 0,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    background: "#fff",
-                  }}>
-                    <Image
-                      src={m.logo}
-                      alt={m.name}
-                      width={32}
-                      height={32}
-                      style={{ objectFit: "contain" }}
-                      unoptimized
-                    />
-                  </div>
-                  <div style={{ flex: 1, textAlign: "left" }}>
-                    <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{m.name}</div>
-                    <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>{m.nameEN}</div>
-                  </div>
-                  {selectedMethod === m.id && (
-                    <svg width="18" height="18" viewBox="0 0 16 16" fill="var(--accent)" style={{ flexShrink: 0 }}>
-                      <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z"/>
-                    </svg>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <style jsx>{`
-        @keyframes fadeInScale {
-          from { opacity: 0; transform: scale(0.95); }
-          to { opacity: 1; transform: scale(1); }
-        }
-      `}</style>
-    </div>
-  );
-}
-
 // ── Main Page ──
 export default function PricingPage() {
   const [loading, setLoading] = useState<string | null>(null);
@@ -588,8 +409,8 @@ export default function PricingPage() {
   const [currency, setCurrency] = useState("thb");
   const [fetching, setFetching] = useState(true);
   const [activeTab, setActiveTab] = useState<PaymentTab>("card");
-  const [selectedThaiMethod, setSelectedThaiMethod] = useState("promptpay");
   const [selectedCoin, setSelectedCoin] = useState("usdttrc20");
+  const pricingGridRef = useRef<HTMLDivElement>(null);
   const { t, isThai, locale } = useLocale();
 
   useEffect(() => {
@@ -599,19 +420,47 @@ export default function PricingPage() {
       .then((data) => {
         setPackages(data.packages);
         setCurrency(data.currency);
-        if (isThai) {
-          // Thai users: default to Thai Banking tab
-          setActiveTab("thai");
-        } else {
-          // Non-Thai: if currently on "thai" tab, switch to "card"
-          setActiveTab((prev) => prev === "thai" ? "card" : prev);
+        if (!isThai) {
+          setActiveTab((prev) => (prev === "thai" ? "card" : prev));
         }
         setFetching(false);
       })
       .catch(() => setFetching(false));
-  }, [locale]);
+  }, [locale, isThai]);
+
+  useEffect(() => {
+    const el = pricingGridRef.current;
+    if (!el || packages.length === 0) return;
+
+    const popularIdx = packages.findIndex((p) => p.popular);
+    if (popularIdx > 0 && window.innerWidth <= 800) {
+      const card = el.children[popularIdx] as HTMLElement | undefined;
+      if (card) {
+        setTimeout(() => {
+          card.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+        }, 100);
+      }
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const idx = Array.from(el.children).indexOf(entry.target as Element);
+            document.querySelectorAll(".carousel-dot").forEach((dot, i) => {
+              dot.classList.toggle("active", i === idx);
+            });
+          }
+        });
+      },
+      { root: el, threshold: 0.6 }
+    );
+    Array.from(el.children).forEach((child) => observer.observe(child));
+    return () => observer.disconnect();
+  }, [packages]);
 
   const handlePurchase = async (packageId: string) => {
+    if (activeTab === "thai") return;
     setLoading(packageId);
     try {
       let endpoint = "";
@@ -620,9 +469,6 @@ export default function PricingPage() {
       if (activeTab === "card") {
         endpoint = "/api/stripe/checkout";
         body = { packageId, currency };
-      } else if (activeTab === "thai") {
-        endpoint = "/api/omise/checkout";
-        body = { packageId, paymentMethod: selectedThaiMethod };
       } else {
         endpoint = "/api/crypto/checkout";
         body = { packageId, coin: selectedCoin };
@@ -756,34 +602,7 @@ export default function PricingPage() {
           <>
             <div
               className="pricing-grid"
-              ref={(el) => {
-                if (!el) return;
-                // Auto-scroll to Pro (popular) card on mobile
-                const popularIdx = packages.findIndex(p => p.popular);
-                if (popularIdx > 0 && window.innerWidth <= 800) {
-                  const card = el.children[popularIdx] as HTMLElement;
-                  if (card) {
-                    setTimeout(() => {
-                      card.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-                    }, 100);
-                  }
-                }
-                // Track active dot via IntersectionObserver
-                const observer = new IntersectionObserver(
-                  (entries) => {
-                    entries.forEach((entry) => {
-                      if (entry.isIntersecting) {
-                        const idx = Array.from(el.children).indexOf(entry.target as Element);
-                        document.querySelectorAll(".carousel-dot").forEach((dot, i) => {
-                          dot.classList.toggle("active", i === idx);
-                        });
-                      }
-                    });
-                  },
-                  { root: el, threshold: 0.6 }
-                );
-                Array.from(el.children).forEach((child) => observer.observe(child));
-              }}
+              ref={pricingGridRef}
             >
               {packages.map((pkg) => (
                 <div key={pkg.id} className={`pricing-card ${pkg.popular ? "popular" : ""}`}>
@@ -826,9 +645,11 @@ export default function PricingPage() {
                       <>
                         <span className="currency">$</span>
                         {pkg.cryptoPriceUsd}
-                        <span style={{ fontSize: "0.55em", color: "var(--text-muted)", textDecoration: "line-through", marginLeft: "8px" }}>
-                          ${pkg.originalPrice !== pkg.discountPrice ? (pkg.isTHB ? pkg.displayPrice : pkg.displayPrice) : ""}
-                        </span>
+                        {pkg.originalUsdPrice && pkg.originalUsdPrice !== pkg.cryptoPriceUsd && (
+                          <span style={{ fontSize: "0.55em", color: "var(--text-muted)", textDecoration: "line-through", marginLeft: "8px" }}>
+                            ${pkg.originalUsdPrice}
+                          </span>
+                        )}
                       </>
                     ) : activeTab === "thai" ? (
                       <>
@@ -857,15 +678,11 @@ export default function PricingPage() {
                         incl. {pkg.surchargePercent}% intl fee
                       </span>
                     )}
-                    {activeTab === "thai" && (() => {
-                      const m = THAI_METHODS.find(x => x.id === selectedThaiMethod);
-                      return m ? (
-                        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", fontSize: "0.8rem", color: "var(--accent-light)", marginTop: "4px" }}>
-                          <Image src={m.logo} alt="" width={16} height={16} style={{ borderRadius: "3px", objectFit: "contain" }} unoptimized />
-                          {m.name}
-                        </span>
-                      ) : null;
-                    })()}
+                    {activeTab === "thai" && (
+                      <span style={{ display: "block", fontSize: "0.8rem", color: "var(--warning)", marginTop: "4px" }}>
+                        {isThai ? "อยู่ระหว่างปรับปรุง" : "Under maintenance"}
+                      </span>
+                    )}
                     {activeTab === "crypto" && selectedCoinData && (
                       <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", fontSize: "0.8rem", color: "var(--accent-light)", marginTop: "4px" }}>
                         <Image src={coinIconUrl(selectedCoin)} alt="" width={16} height={16} style={{ borderRadius: "50%" }} unoptimized />
@@ -879,9 +696,11 @@ export default function PricingPage() {
                     className={`btn ${pkg.popular ? "btn-primary" : "btn-secondary"}`}
                     style={{ width: "100%" }}
                     onClick={() => handlePurchase(pkg.id)}
-                    disabled={loading !== null}
+                    disabled={loading !== null || activeTab === "thai"}
                   >
-                    {loading === pkg.id ? (
+                    {activeTab === "thai" ? (
+                      isThai ? "อยู่ระหว่างปรับปรุง" : "Unavailable"
+                    ) : loading === pkg.id ? (
                       <><span className="spinner" /> {t("price.processing")}</>
                     ) : (
                       t("price.buyNow")

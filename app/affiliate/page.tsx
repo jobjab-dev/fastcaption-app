@@ -22,7 +22,7 @@ interface AffiliateStats {
 }
 
 export default function AffiliatePage() {
-  const { t } = useLocale();
+  const { t, isThai } = useLocale();
   const [stats, setStats] = useState<AffiliateStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [activating, setActivating] = useState(false);
@@ -52,12 +52,12 @@ export default function AffiliatePage() {
       const data = await res.json();
       if (data.code) {
         await fetchStats();
-        setMessage("✅ เปิดใช้งาน Affiliate สำเร็จ!");
+        setMessage(isThai ? "✅ เปิดใช้งาน Affiliate สำเร็จ!" : "✅ Affiliate activated!");
       } else {
         setMessage(`❌ ${data.error}`);
       }
     } catch {
-      setMessage("❌ เกิดข้อผิดพลาด");
+      setMessage(isThai ? "❌ เกิดข้อผิดพลาด" : "❌ Failed to activate");
     } finally {
       setActivating(false);
     }
@@ -236,7 +236,11 @@ export default function AffiliatePage() {
                   </span>
                 </div>
                 <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "4px" }}>
-                  {new Date(c.createdAt).toLocaleDateString("th-TH")} · {new Date(c.createdAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}
+                  {new Date(c.createdAt).toLocaleDateString(isThai ? "th-TH" : "en-US")} ·{" "}
+                  {new Date(c.createdAt).toLocaleTimeString(isThai ? "th-TH" : "en-US", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </div>
               </div>
             ))}

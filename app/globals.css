@@ -5,6 +5,12 @@
   --bg: #0b0e17;
   --surface: #111827;
   --surface-2: #1a2236;
+  --bg-card: #111827;
+  --bg-secondary: #1a2236;
+  --overlay-bg: rgba(11, 14, 23, 0.92);
+  --nav-text: rgba(241, 245, 249, 0.72);
+  --nav-text-active: #ffffff;
+  --nav-active-bg: rgba(249, 115, 22, 0.14);
   --border: rgba(255, 255, 255, 0.08);
   --border-hover: rgba(255, 255, 255, 0.14);
 
@@ -468,6 +474,11 @@ tbody tr:hover { background: var(--surface-2); }
   display: flex;
   gap: 0.25rem;
 }
+.auth-desktop {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
 .hamburger-btn {
   display: none !important;
 }
@@ -479,6 +490,14 @@ tbody tr:hover { background: var(--surface-2); }
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
 }
 
 /* ── Pricing Title ── */
@@ -500,6 +519,11 @@ tbody tr:hover { background: var(--surface-2); }
 }
 
 /* ── Feature Grid Responsive ── */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
 @media (max-width: 900px) {
   .features-grid { grid-template-columns: repeat(2, 1fr) !important; }
 }

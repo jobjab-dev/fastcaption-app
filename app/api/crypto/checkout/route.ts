@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/app/lib/auth-helpers";
+import { getTrustedOrigin } from "@/app/lib/security";
 import { CREDIT_PACKAGES } from "@/app/lib/stripe";
-import { createCryptoInvoice, type SupportedCoin } from "@/app/lib/nowpayments";
+import { createCryptoInvoice, isSupportedCoin } from "@/app/lib/nowpayments";
 
 /**
  * POST /api/crypto/checkout
@@ -16,20 +17,20 @@ export async function POST(request: NextRequest) {
   try {
     const { packageId, coin } = await request.json();
 
-    // Find package
     const pkg = CREDIT_PACKAGES.find((p) => p.id === packageId);
     if (!pkg) {
       return NextResponse.json({ error: "Invalid package" }, { status: 400 });
     }
 
-    // Use discounted USD price for crypto
-    const priceUsd = pkg.discountUsd;
+    if (!isSupportedCoin(coin)) {
+      return NextResponse.json({ error: "Unsupported cryptocurrency" }, { status: 400 });
+    }
 
-    const origin = request.headers.get("origin") || "https://fastcaption.app";
+    const origin = getTrustedOrigin(request);
 
     const result = await createCryptoInvoice({
-      priceAmount: priceUsd,
-      payCurrency: coin as SupportedCoin,
+      priceAmount: pkg.discountUsd,
+      payCurrency: coin,
       orderId: `${user.id}::${pkg.id}::${Date.now()}`,
       orderDescription: `FastCaption ${pkg.name} — ${pkg.credits.toLocaleString()} credits`,
       successUrl: `${origin}/dashboard?payment=success&credits=${pkg.credits}`,

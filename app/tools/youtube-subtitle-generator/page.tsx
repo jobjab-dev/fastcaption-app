@@ -13,7 +13,7 @@ const faq = [
   { q: "How do I add subtitles to YouTube videos?", a: "Upload your video or audio to FastCaption to generate an SRT file. Then go to YouTube Studio → Subtitles → Add Language → Upload File → SRT. Your subtitles will appear on the video within minutes." },
   { q: "Do YouTube subtitles help with SEO?", a: "Yes! YouTube indexes subtitle text, making your video discoverable through search queries that match your spoken content. Adding accurate subtitles can significantly increase organic views." },
   { q: "Can I generate subtitles in multiple languages?", a: "FastCaption supports 15+ languages. You can transcribe your video in its original language, then create additional subtitle tracks for other languages." },
-  { q: "How much does it cost?", a: "Free to start with 5,000 credits (≈25 minutes). Additional credits from ฿49 — the cheapest YouTube subtitle generator available. No monthly subscription." },
+  { q: "How much does it cost?", a: "Free to start with 5,000 credits (≈25 minutes). Additional packs start at ฿99 ($2.99) for 50,000 credits (5x promo). No monthly subscription." },
   { q: "ทำซับ YouTube ยังไง?", a: "อัปโหลดวิดีโอหรือไฟล์เสียงใน FastCaption สร้างไฟล์ SRT แล้วนำไปอัปโหลดใน YouTube Studio → Subtitles → Upload File ซับจะแสดงบนวิดีโอทันที" },
 ];
 
@@ -49,7 +49,7 @@ export default function YouTubeSubtitlePage() {
         <div className="container">
           <div className="section-header"><h2 className="section-title">How to Add Subtitles to YouTube</h2></div>
           <div className="steps-grid">
-            <div className="step-card"><div className="step-num">1</div><div className="step-icon">📤</div><h3 className="step-title">Upload to FastCaption</h3><p className="step-desc">Upload your YouTube video or export its audio. We handle files up to 2GB.</p></div>
+            <div className="step-card"><div className="step-num">1</div><div className="step-icon">📤</div><h3 className="step-title">Upload to FastCaption</h3><p className="step-desc">Upload your YouTube video or export its audio (up to 50MB audio; videos auto-convert client-side).</p></div>
             <div className="step-card"><div className="step-num">2</div><div className="step-icon">📥</div><h3 className="step-title">Download SRT File</h3><p className="step-desc">AI generates perfectly timed subtitles. Download the SRT file in one click.</p></div>
             <div className="step-card"><div className="step-num">3</div><div className="step-icon">▶️</div><h3 className="step-title">Upload to YouTube Studio</h3><p className="step-desc">Go to YouTube Studio → Subtitles → Upload File. Your captions go live instantly.</p></div>
           </div>

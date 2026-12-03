@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import Link from "next/link";
 import { needsConversion, convertToMp3, formatFileSize, type ConvertProgress } from "@/app/lib/ffmpeg-convert";
 import { convertMathInText } from "@/app/lib/latex-to-unicode";
 import { useLocale } from "@/app/components/LocaleProvider";
@@ -14,7 +15,7 @@ const LANGUAGES = [
   { code: "ko", name: "한국어" },
   { code: "vi", name: "Tiếng Việt" },
   { code: "id", name: "Bahasa Indonesia" },
-  { code: "ms", name: "Bahasa Melay" },
+  { code: "ms", name: "Bahasa Melayu" },
   { code: "de", name: "Deutsch" },
   { code: "fr", name: "Français" },
   { code: "es", name: "Español" },
@@ -56,6 +57,13 @@ export default function TranscribePage() {
   const [result, setResult] = useState<JobResult | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+    };
+  }, []);
 
   // ASS options
   const [assMode, setAssMode] = useState<"pause" | "word" | "smart">("pause");
@@ -107,7 +115,7 @@ export default function TranscribePage() {
       setMessage("");
       setStatus("idle");
     }
-  }, []);
+  }, [t]);
 
   const handleSubmit = async () => {
     if (!file) return;
@@ -141,17 +149,38 @@ export default function TranscribePage() {
     setConvertProgress(null);
 
     try {
-      // Step 1: Upload file directly to Supabase Storage (bypasses Vercel 4.5MB limit)
-      const supabase = createSupabaseBrowserClient();
-      const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const timestamp = Date.now();
-      const storagePath = `uploads/${timestamp}_${safeName}`;
+      // Step 1: Request server-scoped presigned upload URL
+      const upReq = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: uploadFile.name,
+          fileSize: uploadFile.size,
+        }),
+      });
+      const upRaw = await upReq.text();
+      let upData: { uploadUrl?: string; token?: string; storagePath?: string; error?: string } = {};
+      try {
+        upData = JSON.parse(upRaw);
+      } catch {
+        upData = { error: upRaw || `HTTP ${upReq.status}` };
+      }
+      if (!upReq.ok || !upData.storagePath || !upData.token) {
+        setStatus("failed");
+        setMessage(t("tx.errorGeneral", { error: upData.error || `HTTP ${upReq.status}` }));
+        return;
+      }
 
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        setStatus("failed");
+        setMessage(t("tx.errorGeneral", { error: "Supabase is not configured in .env" }));
+        return;
+      }
       const { error: uploadError } = await supabase.storage
         .from("audio-uploads")
-        .upload(storagePath, uploadFile, {
+        .uploadToSignedUrl(upData.storagePath, upData.token, uploadFile, {
           contentType: uploadFile.type || "audio/mpeg",
-          upsert: false,
         });
 
       if (uploadError) {
@@ -161,15 +190,15 @@ export default function TranscribePage() {
       }
 
       setMessage(t("tx.processingFile"));
+      setStatus("processing");
 
-      // Step 2: Send only metadata to API route (no file in body)
+      // Step 2: Send storagePath + metadata to API route
       const res = await fetch("/api/transcribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          storagePath,
+          storagePath: upData.storagePath,
           fileName: uploadFile.name,
-          fileSize: uploadFile.size,
           fileType: uploadFile.type || "audio/mpeg",
           language,
           mode: workMode,
@@ -178,54 +207,95 @@ export default function TranscribePage() {
         }),
       });
 
-      let data: Record<string, unknown>;
+      const rawText = await res.text();
+      let data: {
+        jobId?: string;
+        status?: string;
+        creditsUsed?: number;
+        creditsNeeded?: number;
+        balance?: number;
+        balanceAfter?: number;
+        durationSec?: number;
+        error?: string;
+      } = {};
       try {
-        data = await res.json();
+        data = JSON.parse(rawText);
       } catch {
-        const text = await res.text().catch(() => `HTTP ${res.status}`);
         setStatus("failed");
-        setMessage(t("tx.errorGeneral", { error: text || `HTTP ${res.status}` }));
+        setMessage(t("tx.errorGeneral", { error: rawText || `HTTP ${res.status}` }));
         return;
       }
 
       if (!res.ok) {
         setStatus("failed");
         if (res.status === 402) {
-          setMessage(t("tx.creditsLow", { needed: (data.creditsNeeded as number)?.toLocaleString() || "?", balance: (data.balance as number)?.toLocaleString() || "?" }));
+          setMessage(
+            t("tx.creditsLow", {
+              needed: data.creditsNeeded?.toLocaleString() || "?",
+              balance: data.balance?.toLocaleString() || "?",
+            })
+          );
         } else {
-          setMessage(t("tx.errorGeneral", { error: data.error }));
+          setMessage(t("tx.errorGeneral", { error: data.error || `HTTP ${res.status}` }));
         }
         return;
       }
 
-      setStatus("processing");
-      const modeLabel = workMode === "align" ? "align" : "transcribe";
-      setMessage(t("tx.processingStatus", { mode: modeLabel, dur: data.durationSec, cred: data.creditsUsed }));
+      const jobId = data.jobId || "";
+      const creditsUsed = data.creditsUsed ?? 0;
+      const durationSec = data.durationSec ?? 0;
+      const balanceAfter = data.balanceAfter ?? 0;
 
-      // Poll for job completion
-      const jobId = data.jobId;
-      const pollInterval = setInterval(async () => {
+      // /api/transcribe executes synchronously and returns final status
+      if (data.status === "done") {
+        setStatus("done");
+        setMessage(t("tx.success", { cred: creditsUsed, bal: balanceAfter }));
+        setResult({ jobId, creditsUsed, durationSec, balanceAfter });
+        return;
+      }
+      if (data.status === "failed") {
+        setStatus("failed");
+        setMessage(t("tx.jobFailed", { err: data.error || "Unknown error" }));
+        return;
+      }
+
+      const modeLabel = workMode === "align" ? "align" : "transcribe";
+      setMessage(t("tx.processingStatus", { mode: modeLabel, dur: durationSec, cred: creditsUsed }));
+
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+      let attempts = 0;
+      pollTimerRef.current = setInterval(async () => {
+        attempts += 1;
+        if (attempts > 120) {
+          if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+          pollTimerRef.current = null;
+          setStatus("failed");
+          setMessage(t("tx.jobFailed", { err: "Polling timeout" }));
+          return;
+        }
         try {
           const jobRes = await fetch(`/api/jobs/${jobId}`);
-          const jobData = await jobRes.json();
+          const jobData = (await jobRes.json()) as { status?: string; errorMessage?: string };
 
           if (jobData.status === "done") {
-            clearInterval(pollInterval);
+            if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+            pollTimerRef.current = null;
             setStatus("done");
-            setMessage(t("tx.success", { cred: data.creditsUsed, bal: data.balanceAfter }));
-            setResult({ jobId, ...data } as unknown as JobResult);
+            setMessage(t("tx.success", { cred: creditsUsed, bal: balanceAfter }));
+            setResult({ jobId, creditsUsed, durationSec, balanceAfter });
           } else if (jobData.status === "failed") {
-            clearInterval(pollInterval);
+            if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+            pollTimerRef.current = null;
             setStatus("failed");
             setMessage(t("tx.jobFailed", { err: jobData.errorMessage || "Unknown error" }));
           }
         } catch {
-          // Ignore polling errors, will retry
+          // Retry next interval
         }
       }, 3000);
     } catch (err) {
       setStatus("failed");
-      setMessage(t("tx.errorGeneral", { error: err }));
+      setMessage(t("tx.errorGeneral", { error: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -259,7 +329,7 @@ export default function TranscribePage() {
       if (!data) return;
       triggerDownload(JSON.stringify(data, null, 2), `${baseName()}.json`, "application/json");
     } catch (err) {
-      setMessage(t("tx.errorDownload", { err }));
+      setMessage(t("tx.errorDownload", { err: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -270,17 +340,18 @@ export default function TranscribePage() {
       if (!data?.segments) { setMessage(t("tx.noSegments")); return; }
       const srt = data.segments.map((seg, i) => {
         const fmt = (s: number) => {
-          const h = Math.floor(s / 3600);
-          const m = Math.floor((s % 3600) / 60);
-          const sec = Math.floor(s % 60);
-          const ms = Math.round((s % 1) * 1000);
+          const totalMs = Math.max(0, Math.round(s * 1000));
+          const h = Math.floor(totalMs / 3600000);
+          const m = Math.floor((totalMs % 3600000) / 60000);
+          const sec = Math.floor((totalMs % 60000) / 1000);
+          const ms = totalMs % 1000;
           return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
         };
         return `${i + 1}\n${fmt(seg.start)} --> ${fmt(seg.end)}\n${seg.text}\n`;
       }).join("\n");
       triggerDownload(srt, `${baseName()}.srt`);
     } catch (err) {
-      setMessage(t("tx.errorDownload", { err }));
+      setMessage(t("tx.errorDownload", { err: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -292,7 +363,7 @@ export default function TranscribePage() {
       const txt = data.segments.map(seg => seg.text).join("\n");
       triggerDownload(txt, `${baseName()}.txt`);
     } catch (err) {
-      setMessage(t("tx.errorDownload", { err }));
+      setMessage(t("tx.errorDownload", { err: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -362,10 +433,11 @@ export default function TranscribePage() {
 
       const srt = data.segments.map((seg, i) => {
         const fmt = (s: number) => {
-          const h = Math.floor(s / 3600);
-          const m = Math.floor((s % 3600) / 60);
-          const sec = Math.floor(s % 60);
-          const ms = Math.round((s % 1) * 1000);
+          const totalMs = Math.max(0, Math.round(s * 1000));
+          const h = Math.floor(totalMs / 3600000);
+          const m = Math.floor((totalMs % 3600000) / 60000);
+          const sec = Math.floor((totalMs % 60000) / 1000);
+          const ms = totalMs % 1000;
           return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
         };
         return `${i + 1}\n${fmt(seg.start)} --> ${fmt(seg.end)}\n${seg.text}\n`;
@@ -615,7 +687,7 @@ export default function TranscribePage() {
           disabled={!file || status === "uploading" || status === "processing"}
         >
           {status === "uploading" && <><span className="spinner" /> {t("tx.uploading")}</>}
-          {status === "processing" && <><span className="spinner" /> {t("tx.processing", { sec: "", credits: "" })}</>}
+          {status === "processing" && <><span className="spinner" /> {t("tx.processingFile")}</>}
           {(status === "idle" || status === "done" || status === "failed") && (
             workMode === "align" ? t("tx.submitAlign") : t("tx.submit")
           )}
@@ -671,8 +743,15 @@ export default function TranscribePage() {
             background: "linear-gradient(135deg, rgba(249, 115, 22, 0.08), rgba(251, 146, 60, 0.08))",
             border: "1px solid rgba(249, 115, 22, 0.2)",
           }}>
-            <div style={{ fontSize: "0.95rem", fontWeight: 600, marginBottom: "12px", color: "var(--text-primary)" }}>
-              {t("tx.downloadResults")}
+            <div style={{ fontSize: "0.95rem", fontWeight: 600, marginBottom: "12px", color: "var(--text-primary)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <span>{t("tx.downloadResults")}</span>
+              <Link
+                href={`/editor?jobId=${encodeURIComponent(result.jobId)}`}
+                className="btn btn-primary"
+                style={{ padding: "6px 14px", fontSize: "0.82rem" }}
+              >
+                ✂️ {t("dash.openEditor")}
+              </Link>
             </div>
             <div style={{
               display: "grid",
