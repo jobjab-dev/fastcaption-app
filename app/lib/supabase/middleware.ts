@@ -17,6 +17,20 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname.startsWith(p)
   );
 
+  // Skip Supabase Auth round-trip when the request has no Supabase session cookie
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-"));
+  if (!hasAuthCookie) {
+    if (isProtected) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.searchParams.set("redirectTo", request.nextUrl.pathname);
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next({ request });
+  }
+
   if (!isConfigured) {
     // Fail closed in production for protected routes if Supabase env vars are missing
     if (isProtected && process.env.NODE_ENV === "production") {

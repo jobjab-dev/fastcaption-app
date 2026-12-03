@@ -13,11 +13,31 @@ export async function GET() {
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       take: 50,
+      select: {
+        id: true,
+        fileName: true,
+        fileSize: true,
+        durationSec: true,
+        creditsUsed: true,
+        status: true,
+        language: true,
+        createdAt: true,
+        completedAt: true,
+      },
     }),
     prisma.transaction.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       take: 50,
+      select: {
+        id: true,
+        type: true,
+        credits: true,
+        description: true,
+        gateway: true,
+        source: true,
+        createdAt: true,
+      },
     }),
   ]);
 

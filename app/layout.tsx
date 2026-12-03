@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
+import { Anuphan, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
@@ -9,90 +10,48 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { safeJsonLd } from "./lib/security";
 import type { Locale } from "./lib/i18n";
 
+const anuphan = Anuphan({
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-anuphan",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-jetbrains-mono",
+});
+
 export const viewport: Viewport = {
   themeColor: "#111315",
 };
 
 export const metadata: Metadata = {
-  title: "FastCaption — AI Subtitle Generator | Try Free",
+  title: {
+    default: "FastCaption — AI Subtitle Generator | Try Free",
+    template: "%s | FastCaption",
+  },
   description:
     "Convert audio & video to high-quality transcripts and TikTok-style .ASS subtitles with AI. Sign up free — get 5,000 credits instantly, no credit card required.",
   metadataBase: new URL("https://fastcaption.app"),
   keywords: [
-    // Brand
     "FastCaption",
-    // English
-    "subtitle generator",
-    "AI subtitles",
+    "AI subtitle generator",
     "ASS subtitle generator",
     "SRT generator",
-    "TikTok subtitles",
-    "audio transcription",
-    "speech to text",
-    "video captions",
-    "auto subtitle",
-    "AI transcription",
+    "TikTok auto captions",
     "word-level subtitles",
-    "video subtitle maker",
-    "audio to text converter",
-    "free subtitle generator",
-    "subtitle editor online",
+    "video caption studio",
     "WhisperX transcription",
-    // Thai — ไทย
     "สร้างซับไตเติ้ล",
-    "ซับไตเติ้ล ฟรี",
     "ทำซับ AI",
     "ซับไตเติ้ล TikTok",
     "ถอดเสียง AI",
-    "แปลงเสียงเป็นข้อความ",
     "ซับไตเติ้ลอัตโนมัติ",
-    "แคปชั่นวิดีโอ",
-    "ซับ ASS",
-    "ทำซับไตเติ้ลฟรี",
+    "ทำซับ ASS",
     "ถอดเสียงภาษาไทย",
-    // Chinese — 中文
-    "AI字幕生成器",
-    "自动字幕",
-    "语音转文字",
-    "视频字幕制作",
-    "TikTok字幕",
-    "音频转录",
-    "免费字幕生成",
-    // Japanese — 日本語
-    "AI字幕生成",
-    "自動字幕",
-    "音声テキスト変換",
-    "動画字幕作成",
-    "TikTok字幕メーカー",
-    "文字起こしAI",
-    // Korean — 한국어
-    "AI 자막 생성기",
-    "자동 자막",
-    "음성을 텍스트로",
-    "동영상 자막 만들기",
-    "TikTok 자막",
-    "음성 변환",
-    // Vietnamese — Tiếng Việt
-    "tạo phụ đề AI",
-    "phụ đề tự động",
-    "chuyển giọng nói thành văn bản",
-    "phụ đề TikTok",
-    "phụ đề video",
-    // Indonesian — Bahasa Indonesia
-    "pembuat subtitle AI",
-    "subtitle otomatis",
-    "konversi suara ke teks",
-    "subtitle TikTok",
-    // Spanish — Español
-    "generador de subtítulos AI",
-    "subtítulos automáticos",
-    "transcripción de audio",
-    "subtítulos TikTok",
-    // Portuguese — Português
-    "gerador de legendas AI",
-    "legendas automáticas",
-    "transcrição de áudio",
-    "legendas TikTok",
   ],
   icons: {
     icon: [
@@ -140,12 +99,9 @@ export const metadata: Metadata = {
     ],
     creator: "@fastcaption",
   },
-  alternates: {
-    canonical: "https://fastcaption.app",
-  },
   other: {
     "google-site-verification": "google156f2901e46f7a4e",
-    "msapplication-TileColor": "#0a0a0a",
+    "msapplication-TileColor": "#111315",
   },
 };
 
@@ -192,7 +148,7 @@ export default async function RootLayout({
           lowPrice: "0",
           highPrice: "1299",
           priceCurrency: "THB",
-          offerCount: 3,
+          offerCount: 4,
         },
         featureList: [
           "AI speech-to-text transcription",
@@ -212,7 +168,11 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang={initialLocale} suppressHydrationWarning>
+    <html
+      lang={initialLocale}
+      className={`${anuphan.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script
           type="application/ld+json"

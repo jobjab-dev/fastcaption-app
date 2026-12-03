@@ -39,6 +39,14 @@ export default async function DashboardPage() {
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       take: 10,
+      select: {
+        id: true,
+        fileName: true,
+        durationSec: true,
+        creditsUsed: true,
+        status: true,
+        createdAt: true,
+      },
     }),
     prisma.transaction.findMany({
       where: { userId: user.id },

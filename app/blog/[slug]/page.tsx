@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { safeJsonLd } from "@/app/lib/security";
 
 interface BlogPost {
   slug: string;
   title: string;
   description: string;
   date: string;
+  isoDate: string;
   readTime: string;
   content: React.ReactNode;
 }
@@ -19,6 +21,7 @@ const posts: Record<string, BlogPost> = {
     description:
       "Learn how AI-powered subtitle generators like FastCaption can create accurate captions in seconds — no manual typing required.",
     date: "April 15, 2026",
+    isoDate: "2026-04-15",
     readTime: "5 min read",
     content: (
       <>
@@ -86,6 +89,7 @@ const posts: Record<string, BlogPost> = {
     description:
       "Compare the top auto caption generators for video creators. Features, pricing, accuracy, and best use cases for each tool.",
     date: "April 10, 2026",
+    isoDate: "2026-04-10",
     readTime: "8 min read",
     content: (
       <>
@@ -150,6 +154,7 @@ const posts: Record<string, BlogPost> = {
     description:
       "Platform-specific captioning strategies for TikTok and Instagram Reels. Maximize engagement with the right caption style.",
     date: "April 5, 2026",
+    isoDate: "2026-04-05",
     readTime: "6 min read",
     content: (
       <>
@@ -209,7 +214,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       type: "article",
       title: post.title,
       description: post.description,
-      publishedTime: post.date,
+      url: `https://fastcaption.app/blog/${slug}`,
+      publishedTime: post.isoDate,
     },
   };
 }
@@ -271,16 +277,22 @@ export default async function BlogPostPage({ params }: { params: Params }) {
         </div>
       </section>
 
-      {/* Article JSON-LD */}
+      {/* BlogPosting JSON-LD */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: safeJsonLd({
             "@context": "https://schema.org",
-            "@type": "Article",
+            "@type": "BlogPosting",
             headline: post.title,
             description: post.description,
-            datePublished: post.date,
+            image: "https://fastcaption.app/og-image.png",
+            datePublished: post.isoDate,
+            dateModified: post.isoDate,
+            mainEntityOfPage: {
+              "@type": "WebPage",
+              "@id": `https://fastcaption.app/blog/${slug}`,
+            },
             author: {
               "@type": "Organization",
               name: "FastCaption",
@@ -290,8 +302,12 @@ export default async function BlogPostPage({ params }: { params: Params }) {
               "@type": "Organization",
               name: "FastCaption",
               url: "https://fastcaption.app",
+              logo: {
+                "@type": "ImageObject",
+                url: "https://fastcaption.app/android-chrome-512x512.png",
+              },
             },
-          }).replace(/</g, "\\u003c"),
+          }),
         }}
       />
     </>

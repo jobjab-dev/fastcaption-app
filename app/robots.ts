@@ -6,7 +6,16 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/dashboard", "/transcribe", "/auth/"],
+        disallow: [
+          "/api/",
+          "/dashboard",
+          "/transcribe",
+          "/editor",
+          "/affiliate",
+          "/admin",
+          "/auth/",
+          "/login",
+        ],
       },
     ],
     sitemap: "https://fastcaption.app/sitemap.xml",

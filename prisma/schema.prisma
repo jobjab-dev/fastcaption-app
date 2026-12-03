@@ -51,6 +51,8 @@ model Job {
   source        String    @default("web")  // "web" | "app"
   createdAt     DateTime  @default(now())
   completedAt   DateTime?
+
+  @@index([userId, createdAt])
 }
 
 model Transaction {
@@ -64,6 +66,9 @@ model Transaction {
   gateway     String?  // stripe, omise, nowpayments, apple_iap, google_play, rewarded_ad
   source      String   @default("web")  // "web" | "app"
   createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, type])
 }
 
 model CreditPackage {

@@ -6,8 +6,7 @@
  * Converts to 128kbps mono MP3 — optimal for Whisper transcription.
  */
 
-import { FFmpeg } from "@ffmpeg/ffmpeg";
-import { fetchFile } from "@ffmpeg/util";
+import type { FFmpeg } from "@ffmpeg/ffmpeg";
 
 // Singleton ffmpeg instance
 let ffmpegInstance: FFmpeg | null = null;
@@ -43,7 +42,8 @@ async function loadFFmpeg(
 ): Promise<FFmpeg> {
   if (ffmpegInstance && ffmpegLoaded) return ffmpegInstance;
 
-  const ffmpeg = new FFmpeg();
+  const { FFmpeg: FFmpegCtor } = await import("@ffmpeg/ffmpeg");
+  const ffmpeg = new FFmpegCtor();
 
   ffmpeg.on("log", ({ message }) => {
     onLog?.(message);
@@ -106,6 +106,8 @@ export async function convertToMp3(
       progress: 20,
       message: `กำลังอ่านไฟล์ ${formatFileSize(file.size)}...`,
     });
+
+    const { fetchFile } = await import("@ffmpeg/util");
 
     const inputName = "input" + getExtension(file.name);
     const outputName = "output.mp3";
@@ -194,6 +196,7 @@ export async function remuxWebmToMp4(
   ffmpeg.on("progress", progressHandler);
 
   try {
+    const { fetchFile } = await import("@ffmpeg/util");
     await ffmpeg.writeFile(inputName, await fetchFile(webmBlob));
 
     try {
