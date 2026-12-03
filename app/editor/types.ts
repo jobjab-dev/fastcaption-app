@@ -45,25 +45,30 @@ export interface StylePreset {
   style: Partial<CaptionStyle>;
 }
 
+import { GLOBAL_LANGUAGES } from "@/app/lib/languages";
+
 export const EDITOR_FONTS = [
+  "Inter",
+  "Montserrat",
+  "Poppins",
+  "Noto Sans",
   "Kanit",
   "Prompt",
   "Sarabun",
   "Noto Sans Thai",
   "IBM Plex Sans Thai",
-  "Inter",
+  "Noto Sans SC",
+  "Noto Sans JP",
+  "Noto Sans KR",
+  "Noto Sans Arabic",
   "Arial",
   "Impact",
 ] as const;
 
-export const EDITOR_LANGS = [
-  { c: "th", n: "ไทย" },
-  { c: "en", n: "English" },
-  { c: "zh", n: "中文" },
-  { c: "ja", n: "日本語" },
-  { c: "ko", n: "한국어" },
-  { c: "auto", n: "Auto" },
-] as const;
+export const EDITOR_LANGS = GLOBAL_LANGUAGES.map((l) => ({
+  c: l.code,
+  n: l.label,
+}));
 
 export const DEFAULT_STYLE: CaptionStyle = {
   fontName: "Kanit",

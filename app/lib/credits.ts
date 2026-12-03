@@ -4,9 +4,10 @@ import { prisma } from "./db";
 const CREDITS_PER_300_SEC = 1000;
 export const UNLIMITED_CREDITS_BALANCE = 999_999_999;
 
-/** Calculate credits needed for a given audio duration in seconds */
-export function calculateCredits(durationSeconds: number): number {
-  return Math.ceil((Math.max(0, durationSeconds) * CREDITS_PER_300_SEC) / 300);
+/** Calculate credits needed for a given audio duration in seconds and model multiplier */
+export function calculateCredits(durationSeconds: number, multiplier = 1): number {
+  const effectiveMultiplier = Number.isFinite(multiplier) ? Math.max(0.1, multiplier) : 1;
+  return Math.ceil((Math.max(0, durationSeconds) * CREDITS_PER_300_SEC * effectiveMultiplier) / 300);
 }
 
 /** Format credits as readable minutes */

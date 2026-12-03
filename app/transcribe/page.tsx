@@ -2,7 +2,15 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
-import { needsConversion, convertToMp3, formatFileSize, type ConvertProgress } from "@/app/lib/ffmpeg-convert";
+import {
+  needsConversion,
+  convertToMp3,
+  formatFileSize,
+  measureAudioDuration,
+  type ConvertProgress,
+} from "@/app/lib/ffmpeg-convert";
+import { GLOBAL_LANGUAGES } from "@/app/lib/languages";
+import { ASR_MODELS, type AsrModelId, type PublicAsrModel } from "@/app/lib/asr-models";
 import { convertMathInText } from "@/app/lib/latex-to-unicode";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { createSupabaseBrowserClient } from "@/app/lib/supabase/client";
@@ -17,25 +25,6 @@ import {
   XIcon,
 } from "@/app/components/Icons";
 
-const LANGUAGES = [
-  { code: "th", name: "ไทย" },
-  { code: "en", name: "English" },
-  { code: "zh", name: "中文" },
-  { code: "ja", name: "日本語" },
-  { code: "ko", name: "한국어" },
-  { code: "vi", name: "Tiếng Việt" },
-  { code: "id", name: "Bahasa Indonesia" },
-  { code: "ms", name: "Bahasa Melayu" },
-  { code: "de", name: "Deutsch" },
-  { code: "fr", name: "Français" },
-  { code: "es", name: "Español" },
-  { code: "pt", name: "Português" },
-  { code: "ru", name: "Русский" },
-  { code: "ar", name: "العربية" },
-  { code: "hi", name: "हिन्दी" },
-  { code: "auto", name: "Auto Detect" },
-];
-
 // ASS_MODES labels are set dynamically via i18n in the component
 
 type JobStatus = "idle" | "uploading" | "processing" | "done" | "failed";
@@ -49,7 +38,7 @@ interface JobResult {
 }
 
 export default function TranscribePage() {
-  const { t } = useLocale();
+  const { t, isThai } = useLocale();
 
   const ASS_MODES = [
     { value: "pause", label: t("tx.assPause"), desc: t("tx.assPauseDesc") },
@@ -82,6 +71,24 @@ export default function TranscribePage() {
   const [assGenerating, setAssGenerating] = useState(false);
   const [timestampMode, setTimestampMode] = useState<"chunk" | "word">("chunk");
   const [subtitleFormat, setSubtitleFormat] = useState<"ass" | "srt">("ass");
+  const [models, setModels] = useState<PublicAsrModel[]>(() =>
+    ASR_MODELS.map((m) => ({ ...m, available: true }))
+  );
+  const [selectedModel, setSelectedModel] = useState<AsrModelId>("whisper-replicate");
+  const [aiProofread, setAiProofread] = useState(false);
+  const [aiProofreadAvailable, setAiProofreadAvailable] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/models")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { models?: PublicAsrModel[]; aiProofreadAvailable?: boolean } | null) => {
+        if (d?.models?.length) setModels(d.models);
+        if (typeof d?.aiProofreadAvailable === "boolean") {
+          setAiProofreadAvailable(d.aiProofreadAvailable);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Conversion state
   const [convertProgress, setConvertProgress] = useState<ConvertProgress | null>(null);
@@ -139,7 +146,10 @@ export default function TranscribePage() {
     setResult(null);
     setConvertProgress(null);
 
-    // Convert video → mp3 if needed (client-side)
+    // Measure duration in browser before optional audio extraction
+    const measuredDuration = await measureAudioDuration(file);
+
+    // Convert video -> mp3 locally if needed (client-side)
     let uploadFile = file;
     if (needsConversion(file)) {
       setMessage(t("tx.convertMsg", { size: formatFileSize(file.size) }));
@@ -214,6 +224,9 @@ export default function TranscribePage() {
           mode: workMode,
           scriptText: workMode === "align" ? scriptText : undefined,
           timestampMode,
+          model: selectedModel,
+          aiProofread,
+          clientDurationSec: measuredDuration ?? undefined,
         }),
       });
 
@@ -627,6 +640,102 @@ export default function TranscribePage() {
           </div>
         )}
 
+        {/* AI Model Select */}
+        <div style={{ marginTop: "16px" }}>
+          <label className="form-label">
+            {isThai ? "โมเดล AI ถอดเสียง" : "AI Transcription Model"}
+          </label>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+              gap: "8px",
+            }}
+          >
+            {models.map((m) => {
+              const active = selectedModel === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  disabled={!m.available}
+                  onClick={() => m.available && setSelectedModel(m.id)}
+                  style={{
+                    padding: "10px 12px",
+                    borderRadius: "8px",
+                    border: active
+                      ? "1.5px solid var(--accent)"
+                      : "1px solid var(--border)",
+                    background: active ? "var(--accent-subtle)" : "var(--surface)",
+                    color: "var(--text-primary)",
+                    cursor: m.available ? "pointer" : "not-allowed",
+                    opacity: m.available ? 1 : 0.55,
+                    textAlign: "left",
+                    transition: "border-color 0.15s, background-color 0.15s",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "6px",
+                      marginBottom: "4px",
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, fontSize: "0.86rem" }}>
+                      {m.name}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "0.7rem",
+                        fontWeight: 600,
+                        padding: "1px 7px",
+                        borderRadius: "99px",
+                        background: m.available
+                          ? "rgba(234, 88, 12, 0.18)"
+                          : "var(--surface-2)",
+                        color: m.available ? "var(--accent-light)" : "var(--text-muted)",
+                        fontFamily: "var(--font-mono)",
+                      }}
+                    >
+                      {m.available ? m.badge : "Offline"}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)", lineHeight: 1.45 }}>
+                    {isThai ? m.summaryTh : m.summaryEn}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {aiProofreadAvailable && (
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                marginTop: "10px",
+                cursor: "pointer",
+                fontSize: "0.85rem",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={aiProofread}
+                onChange={(e) => setAiProofread(e.target.checked)}
+                style={{ accentColor: "var(--accent)", width: "15px", height: "15px" }}
+              />
+              <span>
+                {isThai
+                  ? "เปิด AI Proofread (ใช้ Gemini ตรวจแก้คำผิดโดยคงเวลาเดิม)"
+                  : "Enable Gemini AI Proofread (fix misheard words while keeping timestamps)"}
+              </span>
+            </label>
+          )}
+        </div>
+
         {/* Language Select */}
         <div style={{ marginTop: "16px" }}>
           <label className="form-label">{t("tx.language")}</label>
@@ -635,8 +744,10 @@ export default function TranscribePage() {
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
           >
-            {LANGUAGES.map((lang) => (
-              <option key={lang.code} value={lang.code}>{lang.name}</option>
+            {GLOBAL_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
             ))}
           </select>
         </div>

@@ -1,5 +1,11 @@
 import { createSupabaseBrowserClient } from "@/app/lib/supabase/client";
-import { needsConversion, convertToMp3, formatFileSize } from "@/app/lib/ffmpeg-convert";
+import {
+  needsConversion,
+  convertToMp3,
+  formatFileSize,
+  measureAudioDuration,
+} from "@/app/lib/ffmpeg-convert";
+import type { AsrModelId } from "@/app/lib/asr-models";
 import type { CaptionItem, CaptionStyle, CaptionWord, JobSummary } from "./types";
 
 function makeCapId(idx?: number): string {
@@ -183,11 +189,21 @@ export function toWhisperJson(caps: CaptionItem[]): string {
 export async function transcribeVideoSecure(
   uploadFile: File,
   language: string,
-  onStatus: (msg: string) => void
+  onStatus: (msg: string) => void,
+  opts?: {
+    model?: AsrModelId;
+    aiProofread?: boolean;
+    durationSec?: number;
+  }
 ): Promise<{ jobId: string; captions: CaptionItem[] }> {
+  const measuredDuration =
+    opts?.durationSec && opts.durationSec > 0
+      ? opts.durationSec
+      : await measureAudioDuration(uploadFile);
+
   let fileToUpload = uploadFile;
   if (needsConversion(uploadFile)) {
-    onStatus(`Converting (${formatFileSize(uploadFile.size)})...`);
+    onStatus(`Extracting speech audio (${formatFileSize(uploadFile.size)})...`);
     try {
       fileToUpload = await convertToMp3(uploadFile, (p) => {
         onStatus(p.message);
@@ -238,6 +254,9 @@ export async function transcribeVideoSecure(
       language,
       mode: "transcribe",
       timestampMode: "word",
+      model: opts?.model || "whisper-replicate",
+      aiProofread: Boolean(opts?.aiProofread),
+      clientDurationSec: measuredDuration ?? undefined,
     }),
   });
 

@@ -70,11 +70,45 @@ export interface ConvertProgress {
 }
 
 /**
- * Convert a video/audio file to MP3 (128kbps mono)
- * 
- * @param file - Input file (video or audio)
- * @param onProgress - Progress callback
- * @returns Converted MP3 File, or the original file if no conversion needed
+ * Measure local audio/video duration cleanly in browser metadata without uploading.
+ */
+export function measureAudioDuration(file: File): Promise<number | null> {
+  if (typeof document === "undefined" || typeof URL === "undefined") {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    const isVideo = needsConversion(file) || file.type.startsWith("video/");
+    const el = document.createElement(isVideo ? "video" : "audio");
+    const objectUrl = URL.createObjectURL(file);
+    let settled = false;
+
+    const finish = (val: number | null) => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(objectUrl);
+      el.removeAttribute("src");
+      el.load();
+      resolve(val);
+    };
+
+    const timer = setTimeout(() => finish(null), 5000);
+    el.preload = "metadata";
+    el.onloadedmetadata = () => {
+      clearTimeout(timer);
+      const d = el.duration;
+      finish(Number.isFinite(d) && d > 0 ? d : null);
+    };
+    el.onerror = () => {
+      clearTimeout(timer);
+      finish(null);
+    };
+    el.src = objectUrl;
+  });
+}
+
+/**
+ * Convert a video/audio file to speech-optimized MP3 (64kbps mono 16kHz).
+ * Uses Emscripten WORKERFS streaming mount for large files so huge local videos do not OOM.
  */
 export async function convertToMp3(
   file: File,
@@ -85,68 +119,83 @@ export async function convertToMp3(
     onProgress?.({
       stage: "done",
       progress: 100,
-      message: "ไฟล์เสียง — ไม่ต้องแปลง",
+      message: "Audio file ready — no conversion needed",
     });
     return file;
   }
 
+  let ffmpeg: FFmpeg | null = null;
+  let mountedDir: string | null = null;
+  let wroteInputName: string | null = null;
+  const outputName = `output_${Date.now()}.mp3`;
+  const progressHandler = ({ progress }: { progress: number }) => {
+    const pct = Math.min(95, 20 + Math.round(progress * 75));
+    onProgress?.({
+      stage: "converting",
+      progress: pct,
+      message: `Extracting speech audio... ${pct}%`,
+    });
+  };
+
   try {
-    // Stage 1: Load ffmpeg
     onProgress?.({
       stage: "loading",
       progress: 10,
-      message: "กำลังโหลดตัวแปลงไฟล์...",
+      message: "Loading audio extractor...",
     });
 
-    const ffmpeg = await loadFFmpeg();
+    ffmpeg = await loadFFmpeg();
 
-    // Stage 2: Write input file
     onProgress?.({
       stage: "converting",
       progress: 20,
-      message: `กำลังอ่านไฟล์ ${formatFileSize(file.size)}...`,
+      message: `Reading local file (${formatFileSize(file.size)})...`,
     });
 
-    const { fetchFile } = await import("@ffmpeg/util");
+    let inputPath: string;
+    const mountDir = `/worker_${Date.now()}`;
+    const useWorkerFs = file.size >= 48 * 1024 * 1024;
 
-    const inputName = "input" + getExtension(file.name);
-    const outputName = "output.mp3";
-
-    await ffmpeg.writeFile(inputName, await fetchFile(file));
-
-    // Stage 3: Convert
-    // Track progress via ffmpeg time output
-    let lastProgress = 20;
-    ffmpeg.on("progress", ({ progress }) => {
-      const pct = Math.min(95, 20 + Math.round(progress * 75));
-      if (pct > lastProgress) {
-        lastProgress = pct;
-        onProgress?.({
-          stage: "converting",
-          progress: pct,
-          message: `กำลังแปลงเป็น MP3... ${pct}%`,
-        });
+    if (useWorkerFs) {
+      try {
+        await ffmpeg.createDir(mountDir);
+        await ffmpeg.mount("WORKERFS" as never, { files: [file] }, mountDir);
+        mountedDir = mountDir;
+        inputPath = `${mountDir}/${file.name}`;
+      } catch {
+        const { fetchFile } = await import("@ffmpeg/util");
+        const inputName = `input_${Date.now()}${getExtension(file.name)}`;
+        await ffmpeg.writeFile(inputName, await fetchFile(file));
+        wroteInputName = inputName;
+        inputPath = inputName;
       }
-    });
+    } else {
+      const { fetchFile } = await import("@ffmpeg/util");
+      const inputName = `input_${Date.now()}${getExtension(file.name)}`;
+      await ffmpeg.writeFile(inputName, await fetchFile(file));
+      wroteInputName = inputName;
+      inputPath = inputName;
+    }
+
+    ffmpeg.on("progress", progressHandler);
 
     onProgress?.({
       stage: "converting",
       progress: 25,
-      message: "กำลังแปลงเป็น MP3...",
+      message: "Extracting speech audio (64kbps MP3)...",
     });
 
-    // Convert: extract audio as 128kbps mono mp3
+    // Extract speech as 64kbps mono 16kHz MP3 (~28MB per 60 minutes)
     await ffmpeg.exec([
-      "-i", inputName,
-      "-vn",              // no video
-      "-ac", "1",         // mono
-      "-ab", "128k",      // 128kbps
-      "-ar", "16000",     // 16kHz (Whisper native sample rate)
+      "-i", inputPath,
+      "-vn",
+      "-ac", "1",
+      "-ab", "64k",
+      "-ar", "16000",
       "-f", "mp3",
       outputName,
     ]);
 
-    // Stage 4: Read output
     const outputData = await ffmpeg.readFile(outputName);
     // @ts-expect-error -- ffmpeg.wasm FileData is Uint8Array at runtime, TS strict mode has ArrayBufferLike mismatch
     const outputBlob = new Blob([outputData], { type: "audio/mpeg" });
@@ -156,14 +205,10 @@ export async function convertToMp3(
       { type: "audio/mpeg" },
     );
 
-    // Cleanup
-    await ffmpeg.deleteFile(inputName).catch(() => {});
-    await ffmpeg.deleteFile(outputName).catch(() => {});
-
     onProgress?.({
       stage: "done",
       progress: 100,
-      message: `แปลงสำเร็จ! ${formatFileSize(file.size)} → ${formatFileSize(outputFile.size)}`,
+      message: `Audio ready (${formatFileSize(file.size)} -> ${formatFileSize(outputFile.size)})`,
       outputSize: outputFile.size,
     });
 
@@ -172,9 +217,21 @@ export async function convertToMp3(
     onProgress?.({
       stage: "error",
       progress: 0,
-      message: `แปลงไฟล์ไม่สำเร็จ: ${error}`,
+      message: `Audio extraction failed: ${error}`,
     });
     throw error;
+  } finally {
+    if (ffmpeg) {
+      ffmpeg.off("progress", progressHandler);
+      if (mountedDir) {
+        await ffmpeg.unmount(mountedDir).catch(() => {});
+        await ffmpeg.deleteDir(mountedDir).catch(() => {});
+      }
+      if (wroteInputName) {
+        await ffmpeg.deleteFile(wroteInputName).catch(() => {});
+      }
+      await ffmpeg.deleteFile(outputName).catch(() => {});
+    }
   }
 }
 

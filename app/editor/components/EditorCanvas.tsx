@@ -272,10 +272,10 @@ export function EditorCanvas({
             <div style={{ fontWeight: 700, fontSize: "1rem", marginBottom: "6px" }}>
               {isThai ? "ลากไฟล์วิดีโอมาวาง หรือคลิกเพื่อเลือก" : "Drop a video file here or click to open"}
             </div>
-            <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>
+            <div style={{ fontSize: "0.8rem", color: "#94a3b8", lineHeight: 1.55 }}>
               {isThai
-                ? "รองรับ MP4, MOV, WebM — หรือโหลดงานที่ถอดเสียงไว้จากด้านบน"
-                : "MP4, MOV, WebM supported — or load an existing job from the toolbar"}
+                ? "ไฟล์วิดีโอประมวลผลบนเครื่องของคุณ 100% ไม่จำกัดขนาด (ส่งเฉพาะเสียงเมื่อกดถอดเสียง AI)"
+                : "Your video stays 100% local in your browser (any size). Only extracted audio is sent for AI transcription."}
             </div>
           </button>
         )}

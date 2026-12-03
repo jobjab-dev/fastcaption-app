@@ -1,8 +1,8 @@
 import Replicate from "replicate";
 import { generateAssContent } from "./ass-generator";
-
-// Fallback: Public model — incredibly-fast-whisper (word-level timestamps)
-const WHISPER_FALLBACK = "vaibhavs10/incredibly-fast-whisper:3ab86df6c8f54c11309d4d1f930ac292bad43ace52d10c80d87eb258b3c9f79c" as const;
+import type { AsrModelId } from "./asr-models";
+import { getWhisperLanguageName } from "./languages";
+import { correctTranscription } from "./gemini-text-corrector";
 
 /** Get Replicate client */
 function getReplicate(): Replicate {
@@ -34,6 +34,8 @@ interface TranscriptionOptions {
   timestampMode?: "chunk" | "word";
   durationHint?: number;
   abortSignal?: AbortSignal;
+  model?: AsrModelId;
+  aiProofread?: boolean;
 }
 
 interface TranscriptionResult {
@@ -64,93 +66,41 @@ function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-/** Run transcription with a URL input (Supabase Storage signed URL or data URI).
- *  Returns JSON result as a string for storage in DB.
- */
-export async function runTranscription(
-  audioUrl: string,
-  options: TranscriptionOptions
-): Promise<TranscriptionResult> {
-  console.log(`[replicate] Using model: ${WHISPER_FALLBACK}`);
+type ReplicateIdentifier = `${string}/${string}` | `${string}/${string}:${string}`;
 
+const REPLICATE_SLUGS = {
+  elevenlabsScribeV2: "elevenlabs/scribe-v2",
+  whisperTurbo:
+    "thomasmol/whisper-diarization:744c4f2bffae674f82e79ed46f9cc54796d4903b3e20e68353e05a93eb10a55c",
+  whisperReplicate:
+    "vaibhavs10/incredibly-fast-whisper:3ab86df6c8f54c11309d4d1f930ac292bad43ace52d10c80d87eb258b3c9f79c",
+  whisperX:
+    "victor-upmeet/whisperx:655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc",
+  gpt4oMiniTranscribe: "openai/gpt-4o-mini-transcribe",
+  gpt4oTranscribe: "openai/gpt-4o-transcribe",
+} as const satisfies Record<string, ReplicateIdentifier>;
+
+/** Shared Replicate prediction executor with abort handling, GPU timeout guard, and 429 retries. */
+async function runReplicateWithTimeout(
+  model: ReplicateIdentifier,
+  input: Record<string, unknown>,
+  options: TranscriptionOptions,
+  tag: string
+): Promise<{ output: unknown; runTime: number }> {
+  const replicate = getReplicate();
   const MAX_RETRIES = 3;
   let lastError: unknown = null;
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const result = await runWithFallbackModel(audioUrl, options);
-      return result;
-    } catch (fallbackError) {
-      lastError = fallbackError;
-      const retryDelay = getRateLimitDelay(fallbackError);
-      if (retryDelay && attempt < MAX_RETRIES) {
-        console.warn(`[replicate] Rate limited (429), waiting ${retryDelay}s before retry ${attempt + 1}/${MAX_RETRIES}...`);
-        await sleep(retryDelay * 1000);
-      } else if (attempt >= MAX_RETRIES) {
-        console.error(`[replicate] Failed after ${MAX_RETRIES} attempts:`, fallbackError);
-      } else {
-        console.error("[replicate] Model failed (non-retryable):", fallbackError);
-        break;
-      }
-    }
-  }
-
-  return {
-    success: false,
-    error: `Transcription failed: ${lastError instanceof Error ? lastError.message : "Unknown error"}`,
-  };
-}
-
-/** Run transcription using public incredibly-fast-whisper model (word-level timestamps) */
-async function runWithFallbackModel(
-  audioUrl: string,
-  options: TranscriptionOptions
-): Promise<TranscriptionResult> {
-  const replicate = getReplicate();
-
-  console.log(`[replicate-fallback] Starting with incredibly-fast-whisper, lang: ${options.language}`);
-
-  const langMap: Record<string, string> = {
-    "th": "thai", "en": "english", "zh": "chinese", "ja": "japanese",
-    "ko": "korean", "vi": "vietnamese", "id": "indonesian", "ms": "malay",
-    "de": "german", "fr": "french", "es": "spanish", "pt": "portuguese",
-    "ru": "russian", "ar": "arabic", "hi": "hindi", "auto": "None",
-  };
-  const language = langMap[options.language] || "None";
-
-  // Try with descending batch sizes — higher is faster & cheaper (less GPU time), lower avoids OOM
-  const batchSizes = [64, 24, 8];
-
-  for (const batchSize of batchSizes) {
     const startTime = Date.now();
-
-    // Force chunk mode for languages without word boundaries (Thai, CJK)
-    // Word mode always fails for Thai (Whisper can't predict ending timestamps)
-    const charLevelLangs = ["th", "thai", "zh", "chinese", "ja", "japanese", "ko", "korean"];
-    const forceChunk = charLevelLangs.some(l => language.toLowerCase().startsWith(l));
-    const effectiveTsMode = forceChunk ? "chunk" : (options.timestampMode || "chunk");
-
-    const input: Record<string, unknown> = {
-      audio: audioUrl,
-      task: "transcribe",
-      timestamp: effectiveTsMode,
-      batch_size: batchSize,
-      language,
-    };
-
-    console.log(`[replicate-fallback] Running with timestamp=${effectiveTsMode}, batch_size=${batchSize}, language=${language}`);
-
+    const durationEst = options.durationHint || 300;
+    const gpuTimeoutSec = Math.max(60, durationEst * 3);
     let lastStatus = "";
     let lastLogLength = 0;
 
-    // GPU timeout: max(60s, durationHint * 3) — ป้องกัน GPU ค้างแล้วเสียเงิน
-    const durationEst = options.durationHint || 300;
-    const gpuTimeoutSec = Math.max(60, durationEst * 3);
-    console.log(`[replicate-fallback] GPU timeout: ${gpuTimeoutSec}s (audio ~${durationEst}s)`);
-
     try {
       const output = await replicate.run(
-        WHISPER_FALLBACK,
+        model,
         {
           input,
           wait: { mode: "poll" as const, interval: 2000 },
@@ -158,9 +108,7 @@ async function runWithFallbackModel(
         (prediction) => {
           const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
 
-          // Cancel prediction on client abort
           if (options.abortSignal?.aborted) {
-            console.error(`[replicate-fallback] Client disconnected. Canceling prediction...`);
             if (prediction.id) {
               replicate.predictions.cancel(prediction.id).catch(() => {});
             }
@@ -169,63 +117,399 @@ async function runWithFallbackModel(
 
           if (prediction.status !== lastStatus) {
             lastStatus = prediction.status;
-            const gpuTime = prediction.metrics?.predict_time ? ` (GPU: ${prediction.metrics.predict_time.toFixed(1)}s)` : "";
-            console.log(`[replicate-fallback] ${elapsed}s — Status: ${prediction.status}${gpuTime}`);
+            const gpuTime = prediction.metrics?.predict_time
+              ? ` (GPU: ${prediction.metrics.predict_time.toFixed(1)}s)`
+              : "";
+            console.log(`[${tag}] ${elapsed}s — Status: ${prediction.status}${gpuTime}`);
           }
-          // Check wall-clock timeout during processing (metrics.predict_time is only populated after completion)
+
           const elapsedSec = (Date.now() - startTime) / 1000;
           if (elapsedSec > gpuTimeoutSec) {
-            console.error(`[replicate-fallback] Prediction timeout: ${elapsedSec.toFixed(1)}s > ${gpuTimeoutSec}s limit`);
             if (prediction.id) {
               replicate.predictions.cancel(prediction.id).catch(() => {});
             }
             throw new Error(`GPU timeout: ${elapsedSec.toFixed(1)}s exceeded ${gpuTimeoutSec}s limit`);
           }
+
           if (prediction.logs && prediction.logs.length > lastLogLength) {
             const newLogs = prediction.logs.slice(lastLogLength).trim();
             if (newLogs) {
               const lines = newLogs.split("\n").slice(-2);
               for (const line of lines) {
-                if (line.trim()) {
-                  console.log(`[replicate-fallback] ${line.trim()}`);
-                }
+                if (line.trim()) console.log(`[${tag}] ${line.trim()}`);
               }
             }
             lastLogLength = prediction.logs.length;
           }
         }
-      ) as Record<string, unknown>;
+      );
 
-      const runTime = (Date.now() - startTime) / 1000;
-      console.log(`[replicate-fallback] Completed in ${runTime.toFixed(1)}s (batch_size=${batchSize})`);
-      console.log(`[replicate-fallback] Raw output type: ${typeof output}, keys: ${Object.keys(output)}`);
-
-      // Transform output to our internal format
-      const result = transformFallbackModelOutput(output);
-      const resultJson = JSON.stringify(result, null, 2);
-
-      return {
-        success: true,
-        resultJson,
-        segments: result.segments?.length ?? 0,
-        replicateRunTime: runTime,
-        modelUsed: "incredibly-fast-whisper (fallback)",
-      };
+      return { output, runTime: (Date.now() - startTime) / 1000 };
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      const isOOM = errMsg.includes("CUDA out of memory") || errMsg.includes("OOM");
-
-      if (isOOM && batchSize !== batchSizes[batchSizes.length - 1]) {
-        console.warn(`[replicate-fallback] OOM with batch_size=${batchSize}, retrying with smaller batch...`);
+      lastError = err;
+      const retryDelay = getRateLimitDelay(err);
+      if (retryDelay && attempt < MAX_RETRIES) {
+        console.warn(`[${tag}] Rate limited (429), waiting ${retryDelay}s before retry ${attempt + 1}/${MAX_RETRIES}...`);
+        await sleep(retryDelay * 1000);
         continue;
       }
-      // Not OOM or last attempt — throw
       throw err;
     }
   }
 
-  // Should never reach here, but just in case
+  throw lastError || new Error(`${tag} failed`);
+}
+
+/** Run transcription with a URL input across Replicate ASR models.
+ *  Returns JSON result as a string for storage in DB.
+ */
+export async function runTranscription(
+  audioUrl: string,
+  options: TranscriptionOptions
+): Promise<TranscriptionResult> {
+  const modelId: AsrModelId = options.model || "whisper-replicate";
+  let result: TranscriptionResult;
+
+  try {
+    switch (modelId) {
+      case "elevenlabs-scribe-v2":
+        result = await runReplicateScribeV2(audioUrl, options);
+        break;
+      case "whisper-turbo":
+        result = await runReplicateWhisperTurbo(audioUrl, options);
+        break;
+      case "whisperx":
+        result = await runReplicateWhisperX(audioUrl, options);
+        break;
+      case "gpt-4o-mini-transcribe":
+        result = await runReplicateOpenAiTranscribe(
+          audioUrl,
+          options,
+          REPLICATE_SLUGS.gpt4oMiniTranscribe,
+          "gpt-4o-mini-transcribe"
+        );
+        break;
+      case "gpt-4o-transcribe":
+        result = await runReplicateOpenAiTranscribe(
+          audioUrl,
+          options,
+          REPLICATE_SLUGS.gpt4oTranscribe,
+          "gpt-4o-transcribe"
+        );
+        break;
+      case "whisper-replicate":
+      default:
+        result = await runReplicateFastWhisper(audioUrl, options);
+        break;
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error: `Transcription failed: ${err instanceof Error ? err.message : "Unknown error"}`,
+    };
+  }
+
+  if (options.aiProofread && result.success && result.resultJson) {
+    try {
+      const targetLang = options.language && options.language !== "auto" ? options.language : "en";
+      const corrected = await correctTranscription(result.resultJson, targetLang);
+      return { ...result, resultJson: corrected };
+    } catch (err) {
+      console.warn("[worker] Gemini proofread skipped due to error:", err);
+    }
+  }
+
+  return result;
+}
+
+/** Normalize Replicate segment arrays (used by WhisperX & Whisper V3 Turbo) */
+function normalizeSegmentArray(
+  rawSegments: Array<Record<string, unknown>>,
+  languageHint?: string
+): Array<{
+  start: number;
+  end: number;
+  text: string;
+  words: Array<{ word: string; start: number; end: number }>;
+}> {
+  const segments: Array<{
+    start: number;
+    end: number;
+    text: string;
+    words: Array<{ word: string; start: number; end: number }>;
+  }> = [];
+
+  for (const seg of rawSegments) {
+    const start = Number(seg.start) || 0;
+    const text = String(seg.text || "").trim();
+    if (!text) continue;
+    const rawEnd = Number(seg.end) || start + Math.max(0.5, [...text].length * 0.08);
+    const end = rawEnd > start ? rawEnd : start + 0.5;
+
+    const rawWords = Array.isArray(seg.words) ? (seg.words as Array<Record<string, unknown>>) : [];
+    const parsedWords = rawWords
+      .map((w) => {
+        const word = String(w.word || w.text || "").trim();
+        const ws = w.start != null ? Number(w.start) : Number.NaN;
+        const we = w.end != null ? Number(w.end) : Number.NaN;
+        return { word, start: ws, end: we };
+      })
+      .filter((w) => w.word.length > 0 && Number.isFinite(w.start) && Number.isFinite(w.end));
+
+    const words =
+      parsedWords.length > 0
+        ? parsedWords.map((w) => ({
+            word: w.word,
+            start: w.start,
+            end: Math.max(w.start, w.end),
+          }))
+        : tokenizeSegmentWords(text, start, end, languageHint);
+
+    segments.push({ start, end, text, words });
+  }
+
+  return segments;
+}
+
+/** 1. Replicate default: vaibhavs10/incredibly-fast-whisper */
+async function runReplicateFastWhisper(
+  audioUrl: string,
+  options: TranscriptionOptions
+): Promise<TranscriptionResult> {
+  const language = getWhisperLanguageName(options.language);
+  const batchSizes = [64, 24, 8];
+
+  for (const batchSize of batchSizes) {
+    const charLevelLangs = ["th", "thai", "zh", "chinese", "ja", "japanese", "ko", "korean", "lo", "lao", "km", "khmer", "my", "myanmar"];
+    const forceChunk = charLevelLangs.some(
+      (l) => language.toLowerCase().startsWith(l) || options.language.toLowerCase() === l
+    );
+    const effectiveTsMode = forceChunk ? "chunk" : (options.timestampMode || "chunk");
+
+    try {
+      const { output, runTime } = await runReplicateWithTimeout(
+        REPLICATE_SLUGS.whisperReplicate,
+        {
+          audio: audioUrl,
+          task: "transcribe",
+          timestamp: effectiveTsMode,
+          batch_size: batchSize,
+          language,
+        },
+        options,
+        "replicate-whisper"
+      );
+
+      const result = transformFallbackModelOutput(output as Record<string, unknown>, options.language);
+      return {
+        success: true,
+        resultJson: JSON.stringify(result, null, 2),
+        segments: result.segments?.length ?? 0,
+        replicateRunTime: runTime,
+        modelUsed: "whisper-replicate",
+      };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const isOOM = errMsg.includes("CUDA out of memory") || errMsg.includes("OOM");
+      if (isOOM && batchSize !== batchSizes[batchSizes.length - 1]) {
+        console.warn(`[replicate-whisper] OOM with batch_size=${batchSize}, retrying with smaller batch...`);
+        continue;
+      }
+      throw err;
+    }
+  }
+
   return { success: false, error: "All batch sizes exhausted" };
+}
+
+/** 2. Replicate official: elevenlabs/scribe-v2 */
+async function runReplicateScribeV2(
+  audioUrl: string,
+  options: TranscriptionOptions
+): Promise<TranscriptionResult> {
+  const languageCode =
+    options.language && options.language !== "auto" ? options.language : "auto";
+
+  const { output, runTime } = await runReplicateWithTimeout(
+    REPLICATE_SLUGS.elevenlabsScribeV2,
+    {
+      audio: audioUrl,
+      timestamps_granularity: "word",
+      language_code: languageCode,
+    },
+    options,
+    "replicate-scribe-v2"
+  );
+
+  const data = (output || {}) as {
+    language_code?: string;
+    text?: string;
+    words?: Array<{ text?: string; type?: string; start?: number; end?: number }>;
+  };
+
+  const detectedLang = data.language_code || (languageCode === "auto" ? undefined : languageCode);
+  const wordTokens = (data.words || [])
+    .filter((w) => (w.type === "word" || !w.type) && w.text && w.text.trim().length > 0)
+    .map((w) => ({
+      word: String(w.text).trim(),
+      start: Number(w.start) || 0,
+      end: Math.max(Number(w.start) || 0, Number(w.end) || 0),
+    }));
+
+  let segments = groupWordsToSegments(wordTokens, detectedLang);
+  if (!segments.length && data.text?.trim()) {
+    const dur = Math.max(1, options.durationHint || 10);
+    segments = groupWordsToSegments(
+      tokenizeSegmentWords(data.text.trim(), 0, dur, detectedLang),
+      detectedLang
+    );
+  }
+
+  return {
+    success: true,
+    resultJson: JSON.stringify({ segments, language: detectedLang }, null, 2),
+    segments: segments.length,
+    replicateRunTime: runTime,
+    modelUsed: "elevenlabs-scribe-v2",
+  };
+}
+
+/** 3. Replicate: thomasmol/whisper-diarization (Whisper V3 Turbo) */
+async function runReplicateWhisperTurbo(
+  audioUrl: string,
+  options: TranscriptionOptions
+): Promise<TranscriptionResult> {
+  const input: Record<string, unknown> = { file_url: audioUrl };
+  if (options.language && options.language !== "auto") {
+    input.language = options.language;
+  }
+
+  const { output, runTime } = await runReplicateWithTimeout(
+    REPLICATE_SLUGS.whisperTurbo,
+    input,
+    options,
+    "replicate-whisper-turbo"
+  );
+
+  const data = (output || {}) as {
+    language?: string | null;
+    segments?: Array<Record<string, unknown>>;
+  };
+
+  const detectedLang = data.language || (options.language !== "auto" ? options.language : undefined);
+  const segments = Array.isArray(data.segments)
+    ? normalizeSegmentArray(data.segments, detectedLang)
+    : [];
+
+  return {
+    success: true,
+    resultJson: JSON.stringify({ segments, language: detectedLang }, null, 2),
+    segments: segments.length,
+    replicateRunTime: runTime,
+    modelUsed: "whisper-turbo",
+  };
+}
+
+/** 4. Replicate: victor-upmeet/whisperx (with automatic align_output fallback) */
+async function runReplicateWhisperX(
+  audioUrl: string,
+  options: TranscriptionOptions
+): Promise<TranscriptionResult> {
+  const buildInput = (alignOutput: boolean): Record<string, unknown> => {
+    const inp: Record<string, unknown> = {
+      audio_file: audioUrl,
+      align_output: alignOutput,
+      batch_size: 32,
+    };
+    if (options.language && options.language !== "auto") {
+      inp.language = options.language;
+    }
+    return inp;
+  };
+
+  let res: { output: unknown; runTime: number };
+  try {
+    res = await runReplicateWithTimeout(
+      REPLICATE_SLUGS.whisperX,
+      buildInput(true),
+      options,
+      "replicate-whisperx"
+    );
+  } catch (err) {
+    if (options.abortSignal?.aborted) throw err;
+    console.warn("[replicate-whisperx] Retrying with align_output=false:", err);
+    res = await runReplicateWithTimeout(
+      REPLICATE_SLUGS.whisperX,
+      buildInput(false),
+      options,
+      "replicate-whisperx"
+    );
+  }
+
+  const data = (res.output || {}) as {
+    detected_language?: string;
+    segments?: Array<Record<string, unknown>>;
+  };
+
+  const detectedLang =
+    data.detected_language || (options.language !== "auto" ? options.language : undefined);
+  const segments = Array.isArray(data.segments)
+    ? normalizeSegmentArray(data.segments, detectedLang)
+    : [];
+
+  return {
+    success: true,
+    resultJson: JSON.stringify({ segments, language: detectedLang }, null, 2),
+    segments: segments.length,
+    replicateRunTime: res.runTime,
+    modelUsed: "whisperx",
+  };
+}
+
+/** 5 & 6. Replicate official: openai/gpt-4o-transcribe & openai/gpt-4o-mini-transcribe */
+async function runReplicateOpenAiTranscribe(
+  audioUrl: string,
+  options: TranscriptionOptions,
+  slug: ReplicateIdentifier,
+  modelId: "gpt-4o-transcribe" | "gpt-4o-mini-transcribe"
+): Promise<TranscriptionResult> {
+  const input: Record<string, unknown> = { audio_file: audioUrl };
+  if (options.language && options.language !== "auto") {
+    input.language = options.language;
+  }
+
+  const { output, runTime } = await runReplicateWithTimeout(
+    slug,
+    input,
+    options,
+    `replicate-${modelId}`
+  );
+
+  const fullText = (
+    Array.isArray(output) ? output.join("") : String(output || "")
+  ).trim();
+
+  if (!fullText) {
+    return {
+      success: true,
+      resultJson: JSON.stringify({ segments: [], language: options.language }, null, 2),
+      segments: 0,
+      replicateRunTime: runTime,
+      modelUsed: modelId,
+    };
+  }
+
+  const totalDur = Math.max(1, options.durationHint || 10);
+  const words = tokenizeSegmentWords(fullText, 0, totalDur, options.language);
+  const segments = groupWordsToSegments(words, options.language);
+
+  return {
+    success: true,
+    resultJson: JSON.stringify({ segments, language: options.language }, null, 2),
+    segments: segments.length,
+    replicateRunTime: runTime,
+    modelUsed: modelId,
+  };
 }
 
 /** Run forced alignment — transcribe first, then fix wrong words using script text.
@@ -520,8 +804,153 @@ function transformCustomModelOutput(output: Record<string, unknown>): {
   return { segments: [], language: undefined };
 }
 
+function isNoSpaceScriptToken(s: string): boolean {
+  return /[\u0E00-\u0E7F\u0E80-\u0EFF\u1780-\u17FF\u1000-\u109F\u3040-\u30FF\u4E00-\u9FFF]/.test(s);
+}
+
+function joinTokensForText(words: Array<{ word: string }>): string {
+  let out = "";
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i].word;
+    if (!w) continue;
+    if (i > 0) {
+      const prev = words[i - 1].word;
+      if (!(isNoSpaceScriptToken(prev) && isNoSpaceScriptToken(w))) {
+        out += " ";
+      }
+    }
+    out += w;
+  }
+  return out.trim();
+}
+
+function tokenizeSegmentWords(
+  text: string,
+  start: number,
+  end: number,
+  languageHint?: string
+): Array<{ word: string; start: number; end: number }> {
+  const spacedTokens = text.split(/(\s+)/).filter((t) => t.trim().length > 0);
+  const segLocale =
+    languageHint && languageHint !== "auto" && languageHint !== "None"
+      ? languageHint
+      : /[\u0E00-\u0E7F]/.test(text)
+        ? "th"
+        : "en";
+
+  const finalTokens: string[] = [];
+  const hasSegmenter = typeof Intl !== "undefined" && "Segmenter" in Intl;
+  const segmenter = hasSegmenter
+    ? new Intl.Segmenter(segLocale, { granularity: "word" })
+    : null;
+
+  for (const tok of spacedTokens) {
+    if (!isNoSpaceScriptToken(tok) || !segmenter) {
+      finalTokens.push(tok);
+      continue;
+    }
+    const parts = [...segmenter.segment(tok)]
+      .map((s) => s.segment.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      finalTokens.push(...parts);
+    } else {
+      finalTokens.push(tok);
+    }
+  }
+
+  const totalChars = finalTokens.reduce((sum, t) => sum + [...t].length, 0) || 1;
+  const duration = Math.max(0.1, end - start);
+  const durPerChar = duration / totalChars;
+
+  const words: Array<{ word: string; start: number; end: number }> = [];
+  let charOffset = 0;
+  for (const tok of finalTokens) {
+    const len = Math.max(1, [...tok].length);
+    words.push({
+      word: tok,
+      start: Math.round((start + charOffset * durPerChar) * 1000) / 1000,
+      end: Math.round((start + (charOffset + len) * durPerChar) * 1000) / 1000,
+    });
+    charOffset += len;
+  }
+  return words;
+}
+
+/**
+ * Group native word-level timestamps into balanced subtitle segments.
+ * Preserves each word's exact start/end timestamp for karaoke & studio timeline editing.
+ */
+export function groupWordsToSegments(
+  words: Array<{ word: string; start: number; end: number }>,
+  language?: string
+): Array<{
+  start: number;
+  end: number;
+  text: string;
+  words: Array<{ start: number; end: number; word: string }>;
+}> {
+  if (!words.length) return [];
+
+  const isNonSpaced = Boolean(
+    language && ["th", "zh", "ja", "ko", "lo", "km", "my"].includes(language.toLowerCase())
+  );
+  const maxWordsPerSeg = isNonSpaced ? 14 : 10;
+  const maxCharsPerSeg = 42;
+  const pauseSplitSec = 0.7;
+
+  const segments: Array<{
+    start: number;
+    end: number;
+    text: string;
+    words: Array<{ start: number; end: number; word: string }>;
+  }> = [];
+
+  let current: Array<{ start: number; end: number; word: string }> = [];
+  let charCount = 0;
+
+  const flush = () => {
+    if (!current.length) return;
+    segments.push({
+      start: current[0].start,
+      end: Math.max(current[0].start + 0.1, current[current.length - 1].end),
+      text: joinTokensForText(current),
+      words: current,
+    });
+    current = [];
+    charCount = 0;
+  };
+
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (!w.word.trim()) continue;
+    const prev = current[current.length - 1];
+    if (prev && w.start - prev.end >= pauseSplitSec) {
+      flush();
+    }
+
+    current.push(w);
+    charCount += [...w.word].length + (isNonSpaced ? 0 : 1);
+
+    const endsSentence = /[.!?。！？]$/.test(w.word.trim());
+    if (
+      endsSentence ||
+      current.length >= maxWordsPerSeg ||
+      charCount >= maxCharsPerSeg
+    ) {
+      flush();
+    }
+  }
+
+  flush();
+  return segments;
+}
+
 /** Transform incredibly-fast-whisper chunk output to our internal format. */
-function transformFallbackModelOutput(output: Record<string, unknown>): {
+function transformFallbackModelOutput(
+  output: Record<string, unknown>,
+  languageHint?: string
+): {
   segments: Array<{
     start: number; end: number; text: string;
     words?: Array<{ start: number; end: number; word: string }>;
@@ -539,6 +968,10 @@ function transformFallbackModelOutput(output: Record<string, unknown>): {
     return { segments: [], language: undefined };
   }
 
+  const detectedLang = output.detected_language
+    ? String(output.detected_language)
+    : languageHint;
+
   const segments: Array<{
     start: number; end: number; text: string;
     words: Array<{ start: number; end: number; word: string }>;
@@ -550,47 +983,12 @@ function transformFallbackModelOutput(output: Record<string, unknown>): {
     const start = Number(ts[0]) || 0;
     const text = String(chunk.text || "").trim();
     if (!text) continue;
-    // Whisper frequently leaves the final chunk's end timestamp as null; estimate safely
     const rawEnd = ts[1] != null ? Number(ts[1]) : start + Math.max(0.5, [...text].length * 0.08);
     const end = rawEnd > start ? rawEnd : start + Math.max(0.5, [...text].length * 0.08);
 
-    const spacedTokens = text.split(/(\s+)/).filter(t => t.trim().length > 0);
-    const totalChars = spacedTokens.reduce((sum, t) => sum + [...t].length, 0);
-    const duration = end - start;
-    const durPerChar = totalChars > 0 ? duration / totalChars : 0;
-
-    const words: Array<{ word: string; start: number; end: number }> = [];
-    let charOffset = 0;
-
-    for (const token of spacedTokens) {
-      const isLatin = /^[a-zA-Z0-9\s\-'.,!?:;"()]+$/.test(token);
-
-      if (isLatin) {
-        const tokenChars = [...token].length;
-        words.push({
-          word: token,
-          start: Math.round((start + charOffset * durPerChar) * 1000) / 1000,
-          end: Math.round((start + (charOffset + tokenChars) * durPerChar) * 1000) / 1000,
-        });
-        charOffset += tokenChars;
-      } else {
-        const chars = [...token];
-        for (let ci = 0; ci < chars.length; ci++) {
-          words.push({
-            word: chars[ci],
-            start: Math.round((start + (charOffset + ci) * durPerChar) * 1000) / 1000,
-            end: Math.round((start + (charOffset + ci + 1) * durPerChar) * 1000) / 1000,
-          });
-        }
-        charOffset += chars.length;
-      }
-    }
-
+    const words = tokenizeSegmentWords(text, start, end, detectedLang);
     segments.push({ start, end, text, words });
   }
-
-  const totalChars = segments.reduce((sum, s) => sum + s.words.length, 0);
-  console.log(`[transform-fallback] ${segments.length} segments, ${totalChars} chars (chunk mode)`);
 
   return {
     segments,

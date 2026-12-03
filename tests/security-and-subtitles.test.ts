@@ -21,6 +21,10 @@ import {
   toSrt,
   toVtt,
 } from "../app/editor/subtitle-io";
+import { calculateCredits } from "../app/lib/credits";
+import { getAsrModel, getPublicAsrModels } from "../app/lib/asr-models";
+import { getWhisperLanguageName } from "../app/lib/languages";
+import { groupWordsToSegments } from "../app/lib/worker";
 
 test("sanitizeRedirectPath blocks external and protocol-relative URLs", () => {
   assert.equal(sanitizeRedirectPath("/dashboard"), "/dashboard");
@@ -143,4 +147,51 @@ test("subtitle-io formatters and parsers avoid 1000ms overflow and round-trip cl
   const parsedAss = parseAss(assText);
   assert.equal(parsedAss.length, 1);
   assert.equal(parsedAss[0].text, "Test Line");
+});
+
+test("calculateCredits applies model multipliers accurately", () => {
+  // 300 seconds = 1,000 base credits at 1x
+  assert.equal(calculateCredits(300), 1000);
+  assert.equal(calculateCredits(300, 0.5), 500);
+  assert.equal(calculateCredits(300, 1.5), 1500);
+  assert.equal(calculateCredits(300, 2.0), 2000);
+  assert.equal(calculateCredits(0, 1.5), 0);
+});
+
+test("ASR model registry and global language mapping resolve cleanly", () => {
+  assert.equal(getAsrModel("elevenlabs-scribe-v2").creditMultiplier, 1.5);
+  assert.equal(getAsrModel("whisper-turbo").creditMultiplier, 0.75);
+  assert.equal(getAsrModel("whisperx").creditMultiplier, 1.2);
+  assert.equal(getAsrModel("gpt-4o-mini-transcribe").creditMultiplier, 1.0);
+  assert.equal(getAsrModel("gpt-4o-transcribe").creditMultiplier, 2.0);
+  assert.equal(getAsrModel("unknown-id").id, "whisper-replicate");
+
+  const publicModels = getPublicAsrModels();
+  assert.equal(publicModels.length, 6);
+  assert.ok(publicModels.every((m) => m.envKey === "REPLICATE_API_TOKEN"));
+  assert.ok(publicModels.every((m) => typeof m.available === "boolean"));
+
+  assert.equal(getWhisperLanguageName("auto"), "None");
+  assert.equal(getWhisperLanguageName("th"), "thai");
+  assert.equal(getWhisperLanguageName("es"), "spanish");
+  assert.equal(getWhisperLanguageName("tl"), "tagalog");
+  assert.equal(getWhisperLanguageName("zz"), "None");
+});
+
+test("groupWordsToSegments splits on pauses, punctuation, and preserves empty input", () => {
+  assert.deepEqual(groupWordsToSegments([]), []);
+
+  const words = [
+    { word: "Hello", start: 0.0, end: 0.4 },
+    { word: "world.", start: 0.45, end: 0.9 },
+    { word: "Next", start: 2.0, end: 2.3 },
+    { word: "line", start: 2.35, end: 2.7 },
+  ];
+  const segments = groupWordsToSegments(words, "en");
+  assert.equal(segments.length, 2);
+  assert.equal(segments[0].text, "Hello world.");
+  assert.equal(segments[0].start, 0.0);
+  assert.equal(segments[0].end, 0.9);
+  assert.equal(segments[1].text, "Next line");
+  assert.equal(segments[1].words.length, 2);
 });

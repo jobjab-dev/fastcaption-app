@@ -8,6 +8,7 @@ import {
   getUserCredits,
 } from "@/app/lib/credits";
 import { estimateAudioDuration, runTranscription, runAlignment } from "@/app/lib/worker";
+import { getAsrModel, isAsrModelConfigured, type AsrModelId } from "@/app/lib/asr-models";
 import { createSupabaseAdmin } from "@/app/lib/supabase/admin";
 import { validateStoragePath } from "@/app/lib/security";
 
@@ -38,6 +39,9 @@ export async function POST(request: NextRequest) {
       mode = "transcribe",
       scriptText = "",
       timestampMode = "chunk",
+      model = "whisper-replicate",
+      aiProofread = false,
+      clientDurationSec,
     } = body as {
       storagePath: string;
       fileName: string;
@@ -46,6 +50,9 @@ export async function POST(request: NextRequest) {
       mode?: string;
       scriptText?: string;
       timestampMode?: "chunk" | "word";
+      model?: AsrModelId;
+      aiProofread?: boolean;
+      clientDurationSec?: number;
     };
 
     if (!storagePath || !fileName) {
@@ -59,6 +66,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden storage path" }, { status: 403 });
     }
     validatedPath = storagePath;
+
+    const modelConfig = getAsrModel(model);
+    if (!isAsrModelConfigured(modelConfig.id)) {
+      return NextResponse.json(
+        {
+          error: `${modelConfig.name} (${modelConfig.provider}) is not configured yet. Missing ${modelConfig.envKey}.`,
+        },
+        { status: 400 }
+      );
+    }
 
     if (mode === "align" && !scriptText.trim()) {
       return NextResponse.json(
@@ -102,17 +119,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (actualSize > MAX_FILE_SIZE) {
-      await supabase.storage.from("audio-uploads").remove([validatedPath]).catch(() => {});
-      return NextResponse.json({ error: "ไฟล์ใหญ่เกิน 50MB" }, { status: 400 });
+    const maxModelBytes = Math.min(MAX_FILE_SIZE, modelConfig.maxFileSizeMb * 1024 * 1024);
+    if (actualSize > maxModelBytes) {
+      return NextResponse.json(
+        { error: `Audio exceeds ${modelConfig.maxFileSizeMb}MB limit for ${modelConfig.name}` },
+        { status: 400 }
+      );
     }
 
-    const durationSec = estimateAudioDuration(actualSize, actualType);
-    const creditsNeeded = calculateCredits(durationSec);
+    const estimatedSec = estimateAudioDuration(actualSize, actualType);
+    const minReasonableSec = actualSize / 48000;
+    const maxReasonableSec = actualSize / 2000;
+    const durationSec =
+      typeof clientDurationSec === "number" &&
+      Number.isFinite(clientDurationSec) &&
+      clientDurationSec > 0 &&
+      clientDurationSec >= minReasonableSec &&
+      clientDurationSec <= maxReasonableSec
+        ? clientDurationSec
+        : estimatedSec;
+
+    const creditsNeeded = calculateCredits(durationSec, modelConfig.creditMultiplier);
     const balance = await getUserCredits(user.id);
 
     if (balance < creditsNeeded) {
-      await supabase.storage.from("audio-uploads").remove([validatedPath]).catch(() => {});
       return NextResponse.json(
         {
           error: "Insufficient credits",
@@ -145,7 +175,6 @@ export async function POST(request: NextRequest) {
         where: { id: job.id },
         data: { status: "failed", errorMessage: "Insufficient credits" },
       });
-      await supabase.storage.from("audio-uploads").remove([validatedPath]).catch(() => {});
       return NextResponse.json(
         { error: "Insufficient credits", creditsNeeded, balance },
         { status: 402 }
@@ -160,12 +189,16 @@ export async function POST(request: NextRequest) {
             timestampMode,
             durationHint: durationSec,
             abortSignal: request.signal,
+            model: modelConfig.id,
+            aiProofread: Boolean(aiProofread),
           })
         : await runTranscription(audioUrl, {
             language,
             timestampMode,
             durationHint: durationSec,
             abortSignal: request.signal,
+            model: modelConfig.id,
+            aiProofread: Boolean(aiProofread),
           });
 
     if (processResult.success && processResult.resultJson) {

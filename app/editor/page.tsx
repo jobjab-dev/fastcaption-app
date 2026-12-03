@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale } from "@/app/components/LocaleProvider";
+import { ASR_MODELS, type AsrModelId, type PublicAsrModel } from "@/app/lib/asr-models";
 import {
   DEFAULT_STYLE,
   EDITOR_LANGS,
@@ -84,6 +85,12 @@ function StudioInner() {
   const [lang, setLang] = useState("th");
   const [assMode, setAssMode] = useState<"pause" | "word" | "smart">("pause");
   const [orient, setOrient] = useState<"portrait" | "landscape">("portrait");
+  const [models, setModels] = useState<PublicAsrModel[]>(() =>
+    ASR_MODELS.map((m) => ({ ...m, available: true }))
+  );
+  const [selectedModel, setSelectedModel] = useState<AsrModelId>("whisper-replicate");
+  const [aiProofread, setAiProofread] = useState(false);
+  const [aiProofreadAvailable, setAiProofreadAvailable] = useState(false);
 
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [activeJobId, setActiveJobId] = useState<string | null>(initialJobId);
@@ -128,9 +135,18 @@ function StudioInner() {
     });
   }, []);
 
-  // Load jobs list & restore draft / query jobId on mount
+  // Load jobs list, available ASR models & restore draft / query jobId on mount
   useEffect(() => {
     fetchUserJobs().then(setJobs).catch(() => {});
+    fetch("/api/models")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { models?: PublicAsrModel[]; aiProofreadAvailable?: boolean } | null) => {
+        if (d?.models?.length) setModels(d.models);
+        if (typeof d?.aiProofreadAvailable === "boolean") {
+          setAiProofreadAvailable(d.aiProofreadAvailable);
+        }
+      })
+      .catch(() => {});
 
     if (initialJobId) {
       setBusy(true);
@@ -360,7 +376,11 @@ function StudioInner() {
       const safeFile = new File([videoFile], `video_${Date.now()}.${ext}`, {
         type: videoFile.type,
       });
-      const res = await transcribeVideoSecure(safeFile, lang, setStatus);
+      const res = await transcribeVideoSecure(safeFile, lang, setStatus, {
+        model: selectedModel,
+        aiProofread,
+        durationSec: duration,
+      });
       commitCaptions(res.captions);
       setActiveJobId(res.jobId);
       setStatus(`✓ ${res.captions.length} captions`);
@@ -507,7 +527,7 @@ function StudioInner() {
       }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&family=Kanit:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&family=Prompt:wght@400;600;700&family=Sarabun:wght@400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&family=Kanit:wght@400;600;700&family=Montserrat:wght@500;700&family=Noto+Sans+Arabic:wght@500;700&family=Noto+Sans+JP:wght@500;700&family=Noto+Sans+KR:wght@500;700&family=Noto+Sans+SC:wght@500;700&family=Noto+Sans+Thai:wght@400;600;700&family=Noto+Sans:wght@500;700&family=Poppins:wght@500;700&family=Prompt:wght@400;600;700&family=Sarabun:wght@400;600;700&display=swap');
         .studio-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); border-radius: 6px; padding: 5px 10px; font-size: 0.78rem; font-weight: 500; cursor: pointer; font-family: inherit; transition: border-color 0.15s, background-color 0.15s; white-space: nowrap; }
         .studio-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-subtle); }
         .studio-btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -620,7 +640,7 @@ function StudioInner() {
             className="studio-select"
             value={lang}
             onChange={(e) => setLang(e.target.value)}
-            style={{ width: "auto" }}
+            style={{ width: "auto", maxWidth: "170px" }}
           >
             {EDITOR_LANGS.map((l) => (
               <option key={l.c} value={l.c}>
@@ -628,6 +648,34 @@ function StudioInner() {
               </option>
             ))}
           </select>
+
+          <select
+            aria-label="AI transcription model"
+            className="studio-select"
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value as AsrModelId)}
+            style={{ width: "auto", maxWidth: "215px" }}
+            title={
+              models.find((m) => m.id === selectedModel)?.[isThai ? "summaryTh" : "summaryEn"] || ""
+            }
+          >
+            {models.map((m) => (
+              <option key={m.id} value={m.id} disabled={!m.available}>
+                {m.name} ({m.badge}){!m.available ? " — Offline" : ""}
+              </option>
+            ))}
+          </select>
+
+          {aiProofreadAvailable && (
+            <button
+              type="button"
+              className={`studio-chip ${aiProofread ? "active" : ""}`}
+              onClick={() => setAiProofread((v) => !v)}
+              title={isThai ? "ใช้ Gemini ช่วยตรวจแก้คำผิดโดยคงเวลาเดิม" : "Use Gemini AI to proofread words while keeping timestamps"}
+            >
+              {isThai ? "AI แก้คำผิด" : "AI Proofread"}
+            </button>
+          )}
 
           <button
             type="button"
