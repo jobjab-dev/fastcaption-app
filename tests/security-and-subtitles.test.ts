@@ -162,12 +162,11 @@ test("ASR model registry and global language mapping resolve cleanly", () => {
   assert.equal(getAsrModel("elevenlabs-scribe-v2").creditMultiplier, 1.5);
   assert.equal(getAsrModel("whisper-turbo").creditMultiplier, 0.75);
   assert.equal(getAsrModel("whisperx").creditMultiplier, 1.2);
-  assert.equal(getAsrModel("gpt-4o-mini-transcribe").creditMultiplier, 1.0);
   assert.equal(getAsrModel("gpt-4o-transcribe").creditMultiplier, 2.0);
   assert.equal(getAsrModel("unknown-id").id, "whisper-replicate");
 
   const publicModels = getPublicAsrModels();
-  assert.equal(publicModels.length, 6);
+  assert.equal(publicModels.length, 5);
   assert.ok(publicModels.every((m) => m.envKey === "REPLICATE_API_TOKEN"));
   assert.ok(publicModels.every((m) => typeof m.available === "boolean"));
 

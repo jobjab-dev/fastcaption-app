@@ -3,7 +3,6 @@ export type AsrModelId =
   | "whisper-turbo"
   | "whisper-replicate"
   | "whisperx"
-  | "gpt-4o-mini-transcribe"
   | "gpt-4o-transcribe";
 
 export interface AsrModelDefinition {
@@ -57,7 +56,7 @@ export const ASR_MODELS: readonly AsrModelDefinition[] = [
     name: "Whisper Large v3",
     provider: "Replicate",
     replicateModel:
-      "vaibhavs10/incredibly-fast-whisper:3ab86df6c8f54c11309d4d1f930ac292bad43ace52d10c80d87eb258b3c9f79c",
+      "vaibhavs10/incredibly-fast-whisper:c6433aab18b7318bbae316495f1a097fc067deef7d59dc2f33e45077ae5956c7",
     creditMultiplier: 1.0,
     envKey: "REPLICATE_API_TOKEN",
     nativeWordTimestamps: false,
@@ -79,19 +78,6 @@ export const ASR_MODELS: readonly AsrModelDefinition[] = [
     badge: "1.2x Aligned",
     summaryEn: "Forced phoneme alignment on top of Whisper Large v3.",
     summaryTh: "WhisperX Large v3 จัดจังหวะเวลาคำแม่นยำขึ้นด้วย forced alignment",
-  },
-  {
-    id: "gpt-4o-mini-transcribe",
-    name: "GPT-4o Mini Transcribe",
-    provider: "Replicate",
-    replicateModel: "openai/gpt-4o-mini-transcribe",
-    creditMultiplier: 1.0,
-    envKey: "REPLICATE_API_TOKEN",
-    nativeWordTimestamps: false,
-    maxFileSizeMb: 50,
-    badge: "1x Mini AI",
-    summaryEn: "Fast context-aware transcription powered by OpenAI GPT-4o Mini.",
-    summaryTh: "โมเดลบริบทฉลาดจาก OpenAI แบบรวดเร็ว ใช้เครดิตเท่ามาตรฐาน (1x)",
   },
   {
     id: "gpt-4o-transcribe",

@@ -73,10 +73,9 @@ const REPLICATE_SLUGS = {
   whisperTurbo:
     "thomasmol/whisper-diarization:744c4f2bffae674f82e79ed46f9cc54796d4903b3e20e68353e05a93eb10a55c",
   whisperReplicate:
-    "vaibhavs10/incredibly-fast-whisper:3ab86df6c8f54c11309d4d1f930ac292bad43ace52d10c80d87eb258b3c9f79c",
+    "vaibhavs10/incredibly-fast-whisper:c6433aab18b7318bbae316495f1a097fc067deef7d59dc2f33e45077ae5956c7",
   whisperX:
     "victor-upmeet/whisperx:655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc",
-  gpt4oMiniTranscribe: "openai/gpt-4o-mini-transcribe",
   gpt4oTranscribe: "openai/gpt-4o-transcribe",
 } as const satisfies Record<string, ReplicateIdentifier>;
 
@@ -180,14 +179,6 @@ export async function runTranscription(
         break;
       case "whisperx":
         result = await runReplicateWhisperX(audioUrl, options);
-        break;
-      case "gpt-4o-mini-transcribe":
-        result = await runReplicateOpenAiTranscribe(
-          audioUrl,
-          options,
-          REPLICATE_SLUGS.gpt4oMiniTranscribe,
-          "gpt-4o-mini-transcribe"
-        );
         break;
       case "gpt-4o-transcribe":
         result = await runReplicateOpenAiTranscribe(
@@ -466,12 +457,12 @@ async function runReplicateWhisperX(
   };
 }
 
-/** 5 & 6. Replicate official: openai/gpt-4o-transcribe & openai/gpt-4o-mini-transcribe */
+/** 5. Replicate official: openai/gpt-4o-transcribe */
 async function runReplicateOpenAiTranscribe(
   audioUrl: string,
   options: TranscriptionOptions,
   slug: ReplicateIdentifier,
-  modelId: "gpt-4o-transcribe" | "gpt-4o-mini-transcribe"
+  modelId: "gpt-4o-transcribe"
 ): Promise<TranscriptionResult> {
   const input: Record<string, unknown> = { audio_file: audioUrl };
   if (options.language && options.language !== "auto") {
