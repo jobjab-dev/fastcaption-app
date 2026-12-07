@@ -8,6 +8,7 @@ import { Providers } from "./components/Providers";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { safeJsonLd } from "./lib/security";
+import { TELEGRAM_URL, X_HANDLE, X_URL } from "./lib/contact";
 import type { Locale } from "./lib/i18n";
 
 const anuphan = Anuphan({
@@ -97,7 +98,7 @@ export const metadata: Metadata = {
         alt: "FastCaption — AI Subtitle Generator",
       },
     ],
-    creator: "@fastcaption",
+    creator: `@${X_HANDLE}`,
   },
   other: {
     "google-site-verification": "google156f2901e46f7a4e",
@@ -163,6 +164,7 @@ export default async function RootLayout({
         name: "FastCaption",
         url: "https://fastcaption.app",
         logo: "https://fastcaption.app/android-chrome-512x512.png",
+        sameAs: [X_URL, TELEGRAM_URL],
       },
     ],
   };

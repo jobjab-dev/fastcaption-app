@@ -3,9 +3,15 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { useLocale } from "@/app/components/LocaleProvider";
-
-const SUPPORT_EMAIL =
-  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@fastcaption.app";
+import {
+  SUPPORT_EMAIL,
+  TELEGRAM_HANDLE,
+  TELEGRAM_URL,
+  WHATSAPP_DISPLAY,
+  WHATSAPP_URL,
+  X_HANDLE,
+  X_URL,
+} from "@/app/lib/contact";
 
 const EFFECTIVE_DATE_TH = "3 ธันวาคม 2569";
 const EFFECTIVE_DATE_EN = "December 3, 2026";
@@ -288,6 +294,22 @@ export function TermsContent() {
             <strong>{isThai ? "ติดต่อเรา:" : "Contact:"}</strong>{" "}
             <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: "var(--accent-light)" }}>
               {SUPPORT_EMAIL}
+            </a>
+            {" · "}
+            <Link href="/contact" style={{ color: "var(--accent-light)" }}>
+              {isThai ? "แบบฟอร์มติดต่อ" : "Contact Form"}
+            </Link>
+            {" · "}
+            <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-light)" }}>
+              Telegram @{TELEGRAM_HANDLE}
+            </a>
+            {" · "}
+            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-light)" }}>
+              WhatsApp {WHATSAPP_DISPLAY}
+            </a>
+            {" · "}
+            <a href={X_URL} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-light)" }}>
+              X @{X_HANDLE}
             </a>
           </li>
         </ul>

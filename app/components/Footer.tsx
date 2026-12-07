@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale } from "./LocaleProvider";
+import { TELEGRAM_URL, WHATSAPP_URL, X_URL } from "@/app/lib/contact";
 
 const toolLinks = [
   { href: "/tools/tiktok-auto-caption", en: "TikTok Auto Captions", th: "ซับไตเติ้ล TikTok อัตโนมัติ" },
@@ -96,6 +97,33 @@ export function Footer() {
             <Link href="/blog" style={{ color: "var(--text-secondary)", textDecoration: "none" }}>
               {isThai ? "บทความ" : "Blog"}
             </Link>
+            <Link href="/contact" style={{ color: "var(--text-secondary)", textDecoration: "none" }}>
+              {isThai ? "ติดต่อเรา" : "Contact"}
+            </Link>
+            <a
+              href={TELEGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              Telegram
+            </a>
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              WhatsApp
+            </a>
+            <a
+              href={X_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--text-secondary)", textDecoration: "none" }}
+            >
+              X
+            </a>
             <Link href="/privacy" style={{ color: "var(--accent-light)", textDecoration: "none" }}>
               {isThai ? "ความเป็นส่วนตัว" : "Privacy Policy"}
             </Link>

@@ -3,9 +3,15 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { useLocale } from "@/app/components/LocaleProvider";
-
-const SUPPORT_EMAIL =
-  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@fastcaption.app";
+import {
+  SUPPORT_EMAIL,
+  TELEGRAM_HANDLE,
+  TELEGRAM_URL,
+  WHATSAPP_DISPLAY,
+  WHATSAPP_URL,
+  X_HANDLE,
+  X_URL,
+} from "@/app/lib/contact";
 
 const EFFECTIVE_DATE_TH = "3 ธันวาคม 2569";
 const EFFECTIVE_DATE_EN = "December 3, 2026";
@@ -436,6 +442,24 @@ export function PrivacyContent() {
           {isThai
             ? `บริการนี้ไม่ได้มุ่งเป้าให้เด็กอายุต่ำกว่า 13 ปี (หรืออายุขั้นต่ำตามกฎหมายในประเทศของคุณ เช่น 13–16 ปี) ใช้งานโดยไม่ได้รับความยินยอมจากผู้ปกครอง หากเราทราบว่ามีการเก็บข้อมูลของเด็กโดยไม่ได้รับอนุญาต เราจะลบข้อมูลนั้นโดยเร็ว หากมีการเปลี่ยนแปลงสำคัญในนโยบายนี้ เราจะอัปเดตวันที่ด้านบนและแจ้งให้ทราบผ่านหน้าเว็บไซต์หรืออีเมล ติดต่อ: ${SUPPORT_EMAIL}`
             : `The Service is not directed to children under 13 (or 13–16 where required by local digital consent laws) without verifiable parental or guardian consent. If we learn personal data was collected from a child without proper authorization, we will delete it promptly. Material changes to this policy will update the Effective Date above and be announced on the site or by email. Contact: ${SUPPORT_EMAIL}.`}
+        </p>
+        <p style={{ ...bodyTextStyle, marginBottom: 0 }}>
+          {isThai ? "ช่องทางติดต่อเพิ่มเติม: " : "Additional support channels: "}
+          <Link href="/contact" style={{ color: "var(--accent-light)" }}>
+            {isThai ? "หน้าติดต่อเรา (/contact)" : "Contact Form (/contact)"}
+          </Link>
+          {" · "}
+          <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-light)" }}>
+            Telegram @{TELEGRAM_HANDLE}
+          </a>
+          {" · "}
+          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-light)" }}>
+            WhatsApp {WHATSAPP_DISPLAY}
+          </a>
+          {" · "}
+          <a href={X_URL} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-light)" }}>
+            X @{X_HANDLE}
+          </a>
         </p>
       </section>
     </main>

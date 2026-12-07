@@ -147,3 +147,20 @@ model ApiKey {
 
   @@index([userId])
 }
+
+// ═══ SUPPORT / CONTACT MESSAGES ═══
+
+model SupportMessage {
+  id        String   @id @default(cuid())
+  userId    String?
+  name      String
+  email     String
+  topic     String   @default("general") // billing | bug | api | general
+  jobId     String?
+  message   String
+  status    String   @default("open") // open | resolved
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
