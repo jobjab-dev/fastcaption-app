@@ -13,6 +13,7 @@ export interface CaptionItem {
 }
 
 export type HighlightMode = "none" | "word" | "karaoke" | "box";
+export type DisplayMode = "phrase" | "one-word";
 export type CaptionPosition = "bottom" | "middle" | "top";
 
 export interface CaptionStyle {
@@ -29,6 +30,7 @@ export interface CaptionStyle {
   italic: boolean;
   position: CaptionPosition;
   marginV: number;
+  displayMode: DisplayMode;
   highlightMode: HighlightMode;
   maxCharsPerLine: number;
 }
@@ -84,6 +86,7 @@ export const DEFAULT_STYLE: CaptionStyle = {
   italic: false,
   position: "bottom",
   marginV: 120,
+  displayMode: "phrase",
   highlightMode: "word",
   maxCharsPerLine: 20,
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { resolveCaptionWords, wrapCaptionTokens } from "../video-export";
+import { resolveDisplayLines } from "../video-export";
 import { formatTimecode } from "../subtitle-io";
 import type { CaptionItem, CaptionStyle, TrimRange } from "../types";
 import { FilmIcon, PauseIcon, PlayIcon, VolumeIcon, VolumeOffIcon } from "@/app/components/Icons";
@@ -63,7 +63,7 @@ export function EditorCanvas({
   const naturalRatio = videoUrl && naturalMeta?.url === videoUrl ? naturalMeta.ratio : null;
 
   const lines = activeCaption
-    ? wrapCaptionTokens(resolveCaptionWords(activeCaption), style.maxCharsPerLine)
+    ? resolveDisplayLines(activeCaption, currentTime, style)
     : [];
 
   const stageAspectStyle: React.CSSProperties =
@@ -93,16 +93,27 @@ export function EditorCanvas({
         : { bottom: `${Math.min(40, Math.max(6, Math.round(style.marginV * 0.12)))}%`, transform: "translateY(0)" };
 
   return (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, background: "#07090f" }}>
+    <div
+      style={{
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        minWidth: 0,
+        minHeight: 0,
+        overflow: "hidden",
+        background: "var(--bg-alt)",
+      }}
+    >
       {/* Top viewport bar */}
       <div
         style={{
+          flexShrink: 0,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "6px 12px",
-          borderBottom: "1px solid rgba(255,255,255,0.06)",
-          background: "#0b0e17",
+          padding: "5px 12px",
+          borderBottom: "1px solid var(--border)",
+          background: "var(--surface)",
           gap: "8px",
           flexWrap: "wrap",
         }}
@@ -131,10 +142,6 @@ export function EditorCanvas({
         style={{
           flex: 1,
           minHeight: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "12px",
           overflow: "hidden",
           position: "relative",
         }}
@@ -150,6 +157,15 @@ export function EditorCanvas({
           if (f) onDropVideo(f);
         }}
       >
+        <div
+          style={{
+            position: "absolute",
+            inset: "8px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
         {videoUrl ? (
           <div
             style={{
@@ -204,6 +220,7 @@ export function EditorCanvas({
                     flexDirection: "column",
                     alignItems: "center",
                     gap: "4px",
+                    maxWidth: "100%",
                     padding: style.bgOpacity > 0 ? "6px 12px" : "0",
                     borderRadius: "8px",
                     background:
@@ -225,11 +242,15 @@ export function EditorCanvas({
                         flexWrap: "wrap",
                         justifyContent: "center",
                         gap: "0.22em",
+                        maxWidth: "100%",
+                        overflowWrap: "anywhere",
                       }}
                     >
                       {line.map((w, wi) => {
-                        const isCurr = currentTime >= w.start && currentTime <= w.end;
-                        const isSpoken = currentTime >= w.start;
+                        const isOneWord = style.displayMode === "one-word";
+                        const isCurr =
+                          isOneWord || (currentTime >= w.start && currentTime <= w.end);
+                        const isSpoken = isOneWord || currentTime >= w.start;
                         const wordColor =
                           style.highlightMode === "word" && isCurr
                             ? style.highlightColor
@@ -291,17 +312,19 @@ export function EditorCanvas({
             </div>
           </button>
         )}
+        </div>
       </div>
 
       {/* Transport bar */}
       <div
         style={{
+          flexShrink: 0,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "6px 12px",
-          borderTop: "1px solid rgba(255,255,255,0.06)",
-          background: "#0b0e17",
+          padding: "5px 12px",
+          borderTop: "1px solid var(--border)",
+          background: "var(--surface)",
           gap: "8px",
           flexWrap: "wrap",
         }}

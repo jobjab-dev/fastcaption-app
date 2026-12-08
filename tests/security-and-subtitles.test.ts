@@ -14,6 +14,7 @@ import {
 import { verifyNowPaymentsSignature, isSupportedCoin } from "../app/lib/nowpayments";
 import { generateAssContent } from "../app/lib/ass-generator";
 import {
+  expandCaptionsToOneWord,
   formatSrtTime,
   parseSrt,
   parseVtt,
@@ -21,10 +22,11 @@ import {
   toSrt,
   toVtt,
 } from "../app/editor/subtitle-io";
+import { resolveDisplayLines } from "../app/editor/video-export";
 import { calculateCredits } from "../app/lib/credits";
 import { getAsrModel, getPublicAsrModels } from "../app/lib/asr-models";
 import { getWhisperLanguageName } from "../app/lib/languages";
-import { groupWordsToSegments } from "../app/lib/worker";
+import { groupWordsToSegments, transformFallbackModelOutput } from "../app/lib/worker";
 
 test("sanitizeRedirectPath blocks external and protocol-relative URLs", () => {
   assert.equal(sanitizeRedirectPath("/dashboard"), "/dashboard");
@@ -193,4 +195,62 @@ test("groupWordsToSegments splits on pauses, punctuation, and preserves empty in
   assert.equal(segments[0].end, 0.9);
   assert.equal(segments[1].text, "Next line");
   assert.equal(segments[1].words.length, 2);
+});
+
+test("transformFallbackModelOutput groups word-level chunks into phrase captions with word timestamps", () => {
+  const raw = {
+    chunks: [
+      { timestamp: [0.0, 0.3], text: " Welcome" },
+      { timestamp: [0.3, 0.56], text: " to" },
+      { timestamp: [0.56, 2.08], text: " FastCaptionStudio." },
+      { timestamp: [2.08, 3.16], text: " Today" },
+      { timestamp: [3.16, 3.48], text: " we" },
+      { timestamp: [3.48, 3.7], text: " test." },
+    ],
+  };
+
+  const out = transformFallbackModelOutput(raw, "en", "word");
+  assert.equal(out.segments.length, 2);
+  assert.equal(out.segments[0].text, "Welcome to FastCaptionStudio.");
+  assert.equal(out.segments[0].words?.length, 3);
+  assert.equal(out.segments[0].words?.[0].word, "Welcome");
+  assert.equal(out.segments[1].text, "Today we test.");
+  assert.equal(out.segments[1].words?.length, 3);
+});
+
+test("resolveDisplayLines and expandCaptionsToOneWord support One Word mode cleanly", () => {
+  const cap = {
+    id: "c1",
+    start: 0.0,
+    end: 2.08,
+    text: "Welcome to FastCaptionStudio.",
+    words: [
+      { word: "Welcome", start: 0.0, end: 0.3 },
+      { word: "to", start: 0.3, end: 0.56 },
+      { word: "FastCaptionStudio.", start: 0.56, end: 2.08 },
+    ],
+  };
+
+  const at01 = resolveDisplayLines(cap, 0.1, { displayMode: "one-word", maxCharsPerLine: 20 });
+  assert.equal(at01.length, 1);
+  assert.equal(at01[0].length, 1);
+  assert.equal(at01[0][0].word, "Welcome");
+
+  const at04 = resolveDisplayLines(cap, 0.4, { displayMode: "one-word", maxCharsPerLine: 20 });
+  assert.equal(at04[0][0].word, "to");
+
+  const at12 = resolveDisplayLines(cap, 1.2, { displayMode: "one-word", maxCharsPerLine: 20 });
+  assert.equal(at12[0][0].word, "FastCaptionStudio.");
+
+  const phraseLines = resolveDisplayLines(cap, 0.1, { displayMode: "phrase", maxCharsPerLine: 40 });
+  assert.equal(phraseLines[0].length, 3);
+
+  const expanded = expandCaptionsToOneWord([cap]);
+  assert.equal(expanded.length, 3);
+  assert.deepEqual(
+    expanded.map((e) => e.text),
+    ["Welcome", "to", "FastCaptionStudio."]
+  );
+  assert.equal(expanded[1].start, 0.3);
+  assert.equal(expanded[1].end, 0.56);
 });

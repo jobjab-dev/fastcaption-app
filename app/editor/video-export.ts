@@ -103,6 +103,34 @@ export function wrapCaptionTokens(
   return lines;
 }
 
+/**
+ * Resolve visual lines to render for the current playhead time.
+ * In "one-word" mode, returns only the single active word at `currentTime`.
+ */
+export function resolveDisplayLines(
+  caption: CaptionItem,
+  currentTime: number,
+  style: Pick<CaptionStyle, "displayMode" | "maxCharsPerLine">
+): CaptionWord[][] {
+  const words = resolveCaptionWords(caption);
+  if (!words.length) return [];
+
+  if (style.displayMode === "one-word") {
+    let active = words.find((w) => currentTime >= w.start && currentTime <= w.end);
+    if (!active) {
+      for (let i = words.length - 1; i >= 0; i--) {
+        if (currentTime >= words[i].start) {
+          active = words[i];
+          break;
+        }
+      }
+    }
+    return [[active || words[0]]];
+  }
+
+  return wrapCaptionTokens(words, style.maxCharsPerLine);
+}
+
 function hexToRgba(hex: string, opacity: number): string {
   const clean = hex.replace("#", "").trim();
   if (clean.length !== 6) return `rgba(0,0,0,${opacity})`;
@@ -121,8 +149,7 @@ export function drawCaptionOnCanvas(
   currentTime: number,
   style: CaptionStyle
 ) {
-  const words = resolveCaptionWords(caption);
-  const lines = wrapCaptionTokens(words, style.maxCharsPerLine);
+  const lines = resolveDisplayLines(caption, currentTime, style);
   if (!lines.length) return;
 
   const scale = height / 1080;

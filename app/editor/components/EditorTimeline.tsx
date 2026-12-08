@@ -42,11 +42,8 @@ type DragState =
       moved: boolean;
     };
 
-const LABEL_COL_W = 86;
-const RULER_H = 24;
-const VIDEO_LANE_H = 44;
-const CAPTION_LANE_H = 42;
-const TRACKS_TOTAL_H = RULER_H + VIDEO_LANE_H + CAPTION_LANE_H;
+const LABEL_COL_W = 84;
+const RULER_H = 20;
 
 function chooseTickStep(visibleSeconds: number): number {
   if (visibleSeconds > 300) return 60;
@@ -80,11 +77,13 @@ export function EditorTimeline({
 }: EditorTimelineProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const waveBoxRef = useRef<HTMLDivElement>(null);
   const waveCanvasRef = useRef<HTMLCanvasElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [dragBadge, setDragBadge] = useState<{ pct: number; label: string } | null>(null);
+  const [waveSize, setWaveSize] = useState<{ w: number; h: number }>({ w: 600, h: 32 });
 
   const effectiveDur = Math.max(
     duration,
@@ -135,15 +134,27 @@ export function EditorTimeline({
     [effectiveDur]
   );
 
-  // Draw audio waveform on canvas whenever peaks or zoom change
+  // Observe waveform container dimensions so vertical/horizontal panel drags redraw crisply
+  useEffect(() => {
+    const box = waveBoxRef.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (!rect) return;
+      const w = Math.max(120, Math.round(rect.width));
+      const h = Math.max(20, Math.round(rect.height));
+      setWaveSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
+
+  // Draw audio waveform on canvas whenever peaks, zoom, or container size change
   useEffect(() => {
     const canvas = waveCanvasRef.current;
     if (!canvas) return;
-    const parent = canvas.parentElement;
-    if (!parent) return;
-
-    const width = Math.max(200, Math.round(parent.clientWidth));
-    const height = VIDEO_LANE_H - 8;
+    const width = Math.max(120, waveSize.w);
+    const height = Math.max(20, waveSize.h);
     const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -169,7 +180,7 @@ export function EditorTimeline({
       const x = i * step + (step - barW) / 2;
       ctx.fillRect(x, midY - barH / 2, barW, barH);
     }
-  }, [waveformPeaks, zoom]);
+  }, [waveformPeaks, zoom, waveSize]);
 
   // Auto-scroll timeline during playback when zoomed in
   useEffect(() => {
@@ -352,24 +363,26 @@ export function EditorTimeline({
   return (
     <div
       style={{
-        flexShrink: 0,
+        height: "100%",
+        minHeight: 0,
+        overflow: "hidden",
         background: "var(--surface)",
-        borderTop: "1px solid var(--border)",
-        padding: "8px 12px 10px",
+        padding: "6px 10px",
         display: "flex",
         flexDirection: "column",
-        gap: "6px",
+        gap: "4px",
       }}
     >
       {/* Timeline Header Bar */}
       <div
         style={{
+          flexShrink: 0,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: "10px",
+          gap: "8px",
           flexWrap: "wrap",
-          minHeight: "26px",
+          minHeight: "24px",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -513,12 +526,13 @@ export function EditorTimeline({
       {/* 2-Column Timeline Body: Track Labels + Scrollable Lanes */}
       <div
         style={{
+          flex: 1,
+          minHeight: 0,
           display: "flex",
           borderRadius: "8px",
           border: "1px solid var(--border)",
           background: "var(--bg-alt)",
           overflow: "hidden",
-          minHeight: `${TRACKS_TOTAL_H}px`,
         }}
       >
         {/* Fixed Left Track Labels */}
@@ -536,6 +550,7 @@ export function EditorTimeline({
           <div
             style={{
               height: `${RULER_H}px`,
+              flexShrink: 0,
               borderBottom: "1px solid var(--border)",
               display: "flex",
               alignItems: "center",
@@ -549,7 +564,9 @@ export function EditorTimeline({
           </div>
           <div
             style={{
-              height: `${VIDEO_LANE_H}px`,
+              flex: "1 1 38px",
+              minHeight: "34px",
+              maxHeight: "64px",
               borderBottom: "1px solid var(--border)",
               display: "flex",
               flexDirection: "column",
@@ -567,7 +584,10 @@ export function EditorTimeline({
           </div>
           <div
             style={{
-              height: `${CAPTION_LANE_H}px`,
+              flex: "1 1 36px",
+              minHeight: "32px",
+              maxHeight: "56px",
+              borderBottom: "1px solid var(--border)",
               display: "flex",
               flexDirection: "column",
               justifyContent: "center",
@@ -591,9 +611,12 @@ export function EditorTimeline({
           style={{
             flex: 1,
             minWidth: 0,
+            minHeight: 0,
             overflowX: "auto",
             overflowY: "hidden",
             position: "relative",
+            display: "flex",
+            flexDirection: "column",
           }}
         >
           <div
@@ -617,7 +640,10 @@ export function EditorTimeline({
               position: "relative",
               width: `${zoom * 100}%`,
               minWidth: "100%",
-              height: `${TRACKS_TOTAL_H}px`,
+              flex: 1,
+              minHeight: 0,
+              display: "flex",
+              flexDirection: "column",
               cursor: drag ? "grabbing" : "pointer",
               userSelect: "none",
               touchAction: "none",
@@ -628,6 +654,7 @@ export function EditorTimeline({
               style={{
                 position: "relative",
                 height: `${RULER_H}px`,
+                flexShrink: 0,
                 borderBottom: "1px solid var(--border)",
                 background: "rgba(255,255,255,0.015)",
               }}
@@ -659,13 +686,16 @@ export function EditorTimeline({
             <div
               style={{
                 position: "relative",
-                height: `${VIDEO_LANE_H}px`,
+                flex: "1 1 38px",
+                minHeight: "34px",
+                maxHeight: "64px",
                 borderBottom: "1px solid var(--border)",
                 overflow: "hidden",
               }}
             >
               {/* Waveform canvas */}
               <div
+                ref={waveBoxRef}
                 style={{
                   position: "absolute",
                   inset: "4px 0",
@@ -826,7 +856,10 @@ export function EditorTimeline({
               }}
               style={{
                 position: "relative",
-                height: `${CAPTION_LANE_H}px`,
+                flex: "1 1 36px",
+                minHeight: "32px",
+                maxHeight: "56px",
+                borderBottom: "1px solid var(--border)",
                 background: "rgba(255,255,255,0.01)",
               }}
             >
@@ -878,8 +911,8 @@ export function EditorTimeline({
                         position: "absolute",
                         left,
                         width,
-                        top: "6px",
-                        height: "30px",
+                        top: "4px",
+                        bottom: "4px",
                         borderRadius: "5px",
                         background: isActive
                           ? "var(--accent)"

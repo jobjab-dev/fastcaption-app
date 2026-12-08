@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect, Suspense } from "react";
+import { useState, useRef, useCallback, useEffect, useSyncExternalStore, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { ASR_MODELS, type AsrModelId, type PublicAsrModel } from "@/app/lib/asr-models";
 import { extractWaveformPeaks } from "@/app/lib/ffmpeg-convert";
@@ -14,6 +15,7 @@ import {
   type TrimRange,
 } from "./types";
 import {
+  expandCaptionsToOneWord,
   exportAssFromCaptions,
   fetchUserJobs,
   loadJobCaptions,
@@ -42,13 +44,46 @@ import {
   KeyboardIcon,
   MicIcon,
   RedoIcon,
+  RefreshIcon,
   UndoIcon,
   UploadIcon,
   XIcon,
 } from "@/app/components/Icons";
 
 const DRAFT_KEY = "fastcaption-studio-draft-v1";
+const VERTICAL_LAYOUT_KEY = "fastcaption-studio-layout-vertical-v2";
+const HORIZONTAL_LAYOUT_KEY = "fastcaption-studio-layout-horizontal-v2";
 const MAX_HISTORY = 50;
+
+const emptySubscribe = () => () => {};
+const subscribeNarrowViewport = (cb: () => void) => {
+  if (typeof window === "undefined") return () => {};
+  const mq = window.matchMedia("(max-width: 900px)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+const getNarrowViewportSnapshot = () =>
+  typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches;
+const getNarrowViewportServerSnapshot = () => false;
+
+const safeLocalStorage = {
+  getItem(key: string) {
+    if (typeof window === "undefined") return null;
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem(key: string, value: string) {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // ignore storage quota / privacy mode errors
+    }
+  },
+};
 
 function makeId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -59,6 +94,36 @@ function makeId(): string {
 
 function StudioInner() {
   const { isThai } = useLocale();
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const isNarrow = useSyncExternalStore(
+    subscribeNarrowViewport,
+    getNarrowViewportSnapshot,
+    getNarrowViewportServerSnapshot
+  );
+  const verticalGroupRef = useGroupRef();
+  const horizontalGroupRef = useGroupRef();
+  const verticalLayout = useDefaultLayout({
+    id: VERTICAL_LAYOUT_KEY,
+    storage: safeLocalStorage,
+    onlySaveAfterUserInteractions: true,
+  });
+  const horizontalLayout = useDefaultLayout({
+    id: HORIZONTAL_LAYOUT_KEY,
+    storage: safeLocalStorage,
+    onlySaveAfterUserInteractions: true,
+  });
+
+  const handleResetLayout = useCallback(() => {
+    try {
+      window.localStorage.removeItem(VERTICAL_LAYOUT_KEY);
+      window.localStorage.removeItem(HORIZONTAL_LAYOUT_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    verticalGroupRef.current?.setLayout({ workspace: 74, timeline: 26 });
+    horizontalGroupRef.current?.setLayout({ captions: 22, preview: 56, inspector: 22 });
+  }, [verticalGroupRef, horizontalGroupRef]);
+
   const searchParams = useSearchParams();
   const initialJobId = searchParams.get("jobId");
 
@@ -344,38 +409,114 @@ function StudioInner() {
           ? currentTime
           : (target.start + target.end) / 2;
 
-      const words = target.text.trim().split(/\s+/);
-      let firstText = target.text;
-      let secondText = target.text;
-      if (words.length > 1) {
-        const mid = Math.ceil(words.length / 2);
-        firstText = words.slice(0, mid).join(" ");
-        secondText = words.slice(mid).join(" ");
-      } else {
-        const chars = [...target.text];
-        const mid = Math.ceil(chars.length / 2);
-        firstText = chars.slice(0, mid).join("");
-        secondText = chars.slice(mid).join("");
+      const isNoSpace = (s: string) => /[\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF]/.test(s);
+      const joinWords = (list: Array<{ word: string }>) => {
+        let out = "";
+        for (let i = 0; i < list.length; i++) {
+          const w = list[i].word;
+          if (!w) continue;
+          if (i > 0 && !(isNoSpace(list[i - 1].word) && isNoSpace(w))) {
+            out += " ";
+          }
+          out += w;
+        }
+        return out.trim();
+      };
+
+      // 1. Prefer native word timestamps when available (>1 word)
+      if (target.words && target.words.length > 1) {
+        let splitIdx = target.words.findIndex((w) => w.start >= splitTime);
+        if (splitIdx <= 0) splitIdx = Math.ceil(target.words.length / 2);
+        splitIdx = Math.max(1, Math.min(target.words.length - 1, splitIdx));
+
+        const firstWords = target.words.slice(0, splitIdx);
+        const secondWords = target.words.slice(splitIdx);
+        const boundaryTime = Math.round(
+          Math.max(
+            target.start + 0.1,
+            Math.min(target.end - 0.1, secondWords[0]?.start || splitTime)
+          ) * 1000
+        ) / 1000;
+
+        const first: CaptionItem = {
+          id: target.id,
+          start: target.start,
+          end: boundaryTime,
+          text: joinWords(firstWords),
+          words: firstWords,
+        };
+        const second: CaptionItem = {
+          id: makeId(),
+          start: boundaryTime,
+          end: target.end,
+          text: joinWords(secondWords),
+          words: secondWords,
+        };
+        const next = [...captions.slice(0, idx), first, second, ...captions.slice(idx + 1)];
+        commitCaptions(next);
+        setSelectedId(second.id);
+        return;
       }
 
+      // 2. Split on space word boundary if multi-word text
+      const spaceWords = target.text.trim().split(/\s+/).filter(Boolean);
+      let firstText = "";
+      let secondText = "";
+      if (spaceWords.length > 1) {
+        const ratio = Math.max(
+          0.15,
+          Math.min(0.85, (splitTime - target.start) / Math.max(0.1, target.end - target.start))
+        );
+        const mid = Math.max(1, Math.min(spaceWords.length - 1, Math.round(spaceWords.length * ratio)));
+        firstText = spaceWords.slice(0, mid).join(" ");
+        secondText = spaceWords.slice(mid).join(" ");
+      } else if (isNoSpace(target.text) && typeof Intl !== "undefined" && "Segmenter" in Intl) {
+        // 3. Split Thai/CJK on real word boundaries via Intl.Segmenter
+        try {
+          const segLocale = /[\u0E00-\u0E7F]/.test(target.text) ? "th" : lang || "en";
+          const seg = new Intl.Segmenter(segLocale, { granularity: "word" });
+          const parts = [...seg.segment(target.text.trim())]
+            .map((s) => s.segment.trim())
+            .filter(Boolean);
+          if (parts.length > 1) {
+            const mid = Math.ceil(parts.length / 2);
+            firstText = parts.slice(0, mid).join("");
+            secondText = parts.slice(mid).join("");
+          }
+        } catch {
+          // fall through to single-word guard
+        }
+      }
+
+      // 4. Never chop a single indivisible word in half (e.g. "Welcome" -> "Welc" / "ome")
+      if (!firstText || !secondText) {
+        setStatus(
+          isThai
+            ? "ไม่สามารถตัดแบ่งคำเดี่ยวได้ (เลือกประโยคที่มีหลายคำ)"
+            : "Cannot split a single word"
+        );
+        return;
+      }
+
+      const boundary = Math.round(splitTime * 1000) / 1000;
       const first: CaptionItem = {
         id: target.id,
         start: target.start,
-        end: Math.round(splitTime * 1000) / 1000,
-        text: firstText || target.text,
+        end: boundary,
+        text: firstText,
       };
       const second: CaptionItem = {
         id: makeId(),
-        start: Math.round(splitTime * 1000) / 1000,
+        start: boundary,
         end: target.end,
-        text: secondText || target.text,
+        text: secondText,
       };
 
       const next = [...captions.slice(0, idx), first, second, ...captions.slice(idx + 1)];
       commitCaptions(next);
       setSelectedId(second.id);
     },
-    [captions, currentTime, commitCaptions]
+    [captions, currentTime, commitCaptions, isThai, lang]
   );
 
   // Global keyboard shortcuts (disabled while typing inside inputs/textareas)
@@ -522,16 +663,33 @@ function StudioInner() {
 
   const baseName = videoFile?.name.replace(/\.[^.]+$/, "") || "fastcaption";
 
+  const handleConvertTimelineToOneWord = useCallback(() => {
+    if (!captions.length) return;
+    const expanded = expandCaptionsToOneWord(captions);
+    if (!expanded.length) return;
+    commitCaptions(expanded);
+    setSelectedId(expanded[0].id);
+    setStatus(
+      isThai
+        ? `✓ แตกเป็น ${expanded.length} คำเดี่ยวแล้ว (กด Ctrl+Z เพื่อย้อนกลับ)`
+        : `✓ Split into ${expanded.length} one-word captions (Ctrl+Z to undo)`
+    );
+  }, [captions, commitCaptions, isThai]);
+
   const handleExportText = async (fmt: "ass" | "srt" | "vtt" | "json" | "txt") => {
     setExportOpen(false);
     if (!captions.length) return;
     setErrorMsg(null);
+    const exportCaps =
+      style.displayMode === "one-word" && (fmt === "srt" || fmt === "vtt")
+        ? expandCaptionsToOneWord(captions)
+        : captions;
     if (fmt === "srt") {
-      triggerDownloadBlob(new Blob([toSrt(captions)], { type: "text/plain;charset=utf-8" }), `${baseName}.srt`);
+      triggerDownloadBlob(new Blob([toSrt(exportCaps)], { type: "text/plain;charset=utf-8" }), `${baseName}.srt`);
       return;
     }
     if (fmt === "vtt") {
-      triggerDownloadBlob(new Blob([toVtt(captions)], { type: "text/vtt;charset=utf-8" }), `${baseName}.vtt`);
+      triggerDownloadBlob(new Blob([toVtt(exportCaps)], { type: "text/vtt;charset=utf-8" }), `${baseName}.vtt`);
       return;
     }
     if (fmt === "txt") {
@@ -626,7 +784,7 @@ function StudioInner() {
       }}
       style={{
         height: "calc(100dvh - 56px)",
-        minHeight: "560px",
+        maxHeight: "calc(100dvh - 56px)",
         background: "var(--bg-alt)",
         color: "var(--text-primary)",
         display: "flex",
@@ -652,10 +810,35 @@ function StudioInner() {
         .studio-icon-btn.danger:hover { border-color: var(--error); color: var(--error); }
         .studio-label { display: block; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
         .studio-val { font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-        .studio-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 260px; grid-template-rows: minmax(0, 1fr); }
-        @media (max-width: 1024px) {
-          .studio-grid { grid-template-columns: 1fr; overflow-y: auto; }
-        }
+        .studio-workspace-host { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+        .studio-mobile-stack { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; background: var(--border); }
+        .studio-resize-handle { position: relative; background: transparent; outline: none; transition: background-color 0.14s ease; flex-shrink: 0; z-index: 15; }
+        .studio-resize-handle::before { content: ""; position: absolute; background: var(--border); transition: background-color 0.14s ease, transform 0.14s ease; }
+        .studio-resize-handle::after { content: ""; position: absolute; border-radius: 999px; background: rgba(242, 241, 236, 0.24); transition: background-color 0.14s ease, opacity 0.14s ease; opacity: 0.55; }
+        .studio-resize-handle-x { width: 6px; cursor: col-resize; }
+        .studio-resize-handle-x::before { top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); }
+        .studio-resize-handle-x::after { top: 50%; left: 50%; width: 2px; height: 26px; transform: translate(-50%, -50%); }
+        .studio-resize-handle-y { height: 6px; cursor: row-resize; }
+        .studio-resize-handle-y::before { left: 0; right: 0; top: 50%; height: 1px; transform: translateY(-50%); }
+        .studio-resize-handle-y::after { left: 50%; top: 50%; height: 2px; width: 32px; transform: translate(-50%, -50%); }
+        .studio-resize-handle:hover,
+        .studio-resize-handle:focus-visible,
+        .studio-resize-handle[data-separator="hover"],
+        .studio-resize-handle[data-separator="active"] { background: rgba(234, 88, 12, 0.2); }
+        .studio-resize-handle:hover::before,
+        .studio-resize-handle:focus-visible::before,
+        .studio-resize-handle[data-separator="hover"]::before,
+        .studio-resize-handle[data-separator="active"]::before { background: var(--accent); }
+        .studio-resize-handle-x:hover::before,
+        .studio-resize-handle-x[data-separator="hover"]::before,
+        .studio-resize-handle-x[data-separator="active"]::before { width: 2px; }
+        .studio-resize-handle-y:hover::before,
+        .studio-resize-handle-y[data-separator="hover"]::before,
+        .studio-resize-handle-y[data-separator="active"]::before { height: 2px; }
+        .studio-resize-handle:hover::after,
+        .studio-resize-handle:focus-visible::after,
+        .studio-resize-handle[data-separator="hover"]::after,
+        .studio-resize-handle[data-separator="active"]::after { background: var(--accent-light); opacity: 1; }
       `}</style>
 
       {/* Hidden inputs */}
@@ -685,10 +868,11 @@ function StudioInner() {
       {/* Top Studio Toolbar */}
       <div
         style={{
+          flexShrink: 0,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "8px 12px",
+          padding: "6px 10px",
           background: "#0b0e17",
           borderBottom: "1px solid rgba(255,255,255,0.08)",
           gap: "8px",
@@ -919,6 +1103,16 @@ function StudioInner() {
           <button
             type="button"
             className="studio-btn"
+            onClick={handleResetLayout}
+            title={isThai ? "รีเซ็ตขนาดหน้าต่าง" : "Reset panel layout"}
+            aria-label={isThai ? "รีเซ็ตขนาดหน้าต่าง" : "Reset panel layout"}
+          >
+            <RefreshIcon size={14} />
+          </button>
+
+          <button
+            type="button"
+            className="studio-btn"
             onClick={() => setHelpOpen((o) => !o)}
             title="Keyboard Shortcuts"
             aria-label="Keyboard Shortcuts"
@@ -993,127 +1187,247 @@ function StudioInner() {
         </div>
       )}
 
-      {/* Main 3-Column Studio */}
-      <div className="studio-grid">
-        <CaptionListPanel
-          captions={captions}
-          activeId={activeId}
-          selectedId={selectedId}
-          currentTime={currentTime}
-          isThai={isThai}
-          onSelect={(id, sec) => {
-            setSelectedId(id);
-            if (typeof sec === "number") seekTo(sec);
-          }}
-          onAddAtPlayhead={() => handleAddCaptionAt(currentTime)}
-          onUpdateText={(id, text) => {
-            commitCaptions(
-              captions.map((c) => (c.id === id ? { ...c, text, words: undefined } : c))
-            );
-          }}
-          onUpdateTiming={(id, start, end) => {
-            commitCaptions(
-              captions.map((c) => (c.id === id ? { ...c, start, end } : c))
-            );
-          }}
-          onSplit={handleSplitCaption}
-          onMergeNext={(id) => {
-            const idx = captions.findIndex((c) => c.id === id);
-            if (idx < 0 || idx + 1 >= captions.length) return;
-            const a = captions[idx];
-            const b = captions[idx + 1];
-            const merged: CaptionItem = {
-              id: a.id,
-              start: a.start,
-              end: Math.max(a.end, b.end),
-              text: `${a.text.trim()} ${b.text.trim()}`.trim(),
-            };
-            commitCaptions([
-              ...captions.slice(0, idx),
-              merged,
-              ...captions.slice(idx + 2),
-            ]);
-          }}
-          onDelete={(id) => {
-            commitCaptions(captions.filter((c) => c.id !== id));
-            if (selectedId === id) setSelectedId(null);
-          }}
-          onShiftAll={(delta) => {
-            commitCaptions(
-              captions.map((c) => ({
-                ...c,
-                start: Math.max(0, Math.round((c.start + delta) * 1000) / 1000),
-                end: Math.max(0.1, Math.round((c.end + delta) * 1000) / 1000),
-              }))
-            );
-          }}
-        />
+      {/* Main Resizable Studio Workspace + Bottom Timeline */}
+      {(() => {
+        const captionsEl = (
+          <CaptionListPanel
+            captions={captions}
+            activeId={activeId}
+            selectedId={selectedId}
+            currentTime={currentTime}
+            isThai={isThai}
+            onSelect={(id, sec) => {
+              setSelectedId(id);
+              if (typeof sec === "number") seekTo(sec);
+            }}
+            onAddAtPlayhead={() => handleAddCaptionAt(currentTime)}
+            onUpdateText={(id, text) => {
+              commitCaptions(
+                captions.map((c) => (c.id === id ? { ...c, text, words: undefined } : c))
+              );
+            }}
+            onUpdateTiming={(id, start, end) => {
+              commitCaptions(
+                captions.map((c) => (c.id === id ? { ...c, start, end } : c))
+              );
+            }}
+            onSplit={handleSplitCaption}
+            onMergeNext={(id) => {
+              const idx = captions.findIndex((c) => c.id === id);
+              if (idx < 0 || idx + 1 >= captions.length) return;
+              const a = captions[idx];
+              const b = captions[idx + 1];
+              const merged: CaptionItem = {
+                id: a.id,
+                start: a.start,
+                end: Math.max(a.end, b.end),
+                text: `${a.text.trim()} ${b.text.trim()}`.trim(),
+              };
+              commitCaptions([
+                ...captions.slice(0, idx),
+                merged,
+                ...captions.slice(idx + 2),
+              ]);
+            }}
+            onDelete={(id) => {
+              commitCaptions(captions.filter((c) => c.id !== id));
+              if (selectedId === id) setSelectedId(null);
+            }}
+            onShiftAll={(delta) => {
+              commitCaptions(
+                captions.map((c) => ({
+                  ...c,
+                  start: Math.max(0, Math.round((c.start + delta) * 1000) / 1000),
+                  end: Math.max(0.1, Math.round((c.end + delta) * 1000) / 1000),
+                }))
+              );
+            }}
+          />
+        );
 
-        <EditorCanvas
-          videoRef={videoRef}
-          videoUrl={videoUrl}
-          activeCaption={activeCaption}
-          currentTime={currentTime}
-          duration={duration}
-          playing={playing}
-          playbackRate={playbackRate}
-          muted={muted}
-          trim={trim}
-          style={style}
-          aspect={aspect}
-          isThai={isThai}
-          onAspectChange={setAspect}
-          onRateChange={(r) => {
-            setPlaybackRate(r);
-            if (videoRef.current) videoRef.current.playbackRate = r;
-          }}
-          onToggleMute={() => {
-            const next = !muted;
-            setMuted(next);
-            if (videoRef.current) videoRef.current.muted = next;
-          }}
-          onTogglePlay={togglePlay}
-          onStep={(d) => seekTo(currentTime + d)}
-          onDropVideo={handleDropAnyFile}
-          onPickVideo={() => videoInputRef.current?.click()}
-        />
+        const canvasEl = (
+          <EditorCanvas
+            videoRef={videoRef}
+            videoUrl={videoUrl}
+            activeCaption={activeCaption}
+            currentTime={currentTime}
+            duration={duration}
+            playing={playing}
+            playbackRate={playbackRate}
+            muted={muted}
+            trim={trim}
+            style={style}
+            aspect={aspect}
+            isThai={isThai}
+            onAspectChange={setAspect}
+            onRateChange={(r) => {
+              setPlaybackRate(r);
+              if (videoRef.current) videoRef.current.playbackRate = r;
+            }}
+            onToggleMute={() => {
+              const next = !muted;
+              setMuted(next);
+              if (videoRef.current) videoRef.current.muted = next;
+            }}
+            onTogglePlay={togglePlay}
+            onStep={(d) => seekTo(currentTime + d)}
+            onDropVideo={handleDropAnyFile}
+            onPickVideo={() => videoInputRef.current?.click()}
+          />
+        );
 
-        <StyleInspectorPanel
-          style={style}
-          assMode={assMode}
-          orient={orient}
-          isThai={isThai}
-          onChangeStyle={(patch) => setStyle((prev) => ({ ...prev, ...patch }))}
-          onAssModeChange={setAssMode}
-          onOrientChange={(o) => {
-            setOrient(o);
-            setStyle((prev) => ({ ...prev, maxCharsPerLine: o === "portrait" ? 16 : 28 }));
-          }}
-        />
-      </div>
+        const inspectorEl = (
+          <StyleInspectorPanel
+            style={style}
+            assMode={assMode}
+            orient={orient}
+            isThai={isThai}
+            hasCaptions={captions.length > 0}
+            onChangeStyle={(patch) => {
+              setStyle((prev) => ({ ...prev, ...patch }));
+              if (patch.displayMode === "one-word") {
+                setAssMode("word");
+              } else if (patch.displayMode === "phrase") {
+                setAssMode((prev) => (prev === "word" ? "pause" : prev));
+              }
+            }}
+            onAssModeChange={setAssMode}
+            onOrientChange={(o) => {
+              setOrient(o);
+              setStyle((prev) => ({ ...prev, maxCharsPerLine: o === "portrait" ? 16 : 28 }));
+            }}
+            onConvertTimelineToOneWord={handleConvertTimelineToOneWord}
+          />
+        );
 
-      {/* Bottom Interactive Timeline */}
-      <EditorTimeline
-        duration={duration}
-        currentTime={currentTime}
-        playing={playing}
-        captions={captions}
-        selectedId={selectedId}
-        activeId={activeId}
-        trim={trim}
-        zoom={zoom}
-        fileName={videoFile?.name ?? null}
-        waveformPeaks={waveformPeaks}
-        isThai={isThai}
-        onZoomChange={setZoom}
-        onSeek={seekTo}
-        onSelectCaption={setSelectedId}
-        onUpdateCaptions={commitCaptions}
-        onUpdateTrim={setTrim}
-        onAddCaptionAt={handleAddCaptionAt}
-        onSplitAtPlayhead={handleSplitAtPlayhead}
-        canSplit={Boolean(activeId || selectedId)}
-      />
+        const timelineEl = (
+          <EditorTimeline
+            duration={duration}
+            currentTime={currentTime}
+            playing={playing}
+            captions={captions}
+            selectedId={selectedId}
+            activeId={activeId}
+            trim={trim}
+            zoom={zoom}
+            fileName={videoFile?.name ?? null}
+            waveformPeaks={waveformPeaks}
+            isThai={isThai}
+            onZoomChange={setZoom}
+            onSeek={seekTo}
+            onSelectCaption={setSelectedId}
+            onUpdateCaptions={commitCaptions}
+            onUpdateTrim={setTrim}
+            onAddCaptionAt={handleAddCaptionAt}
+            onSplitAtPlayhead={handleSplitAtPlayhead}
+            canSplit={Boolean(activeId || selectedId)}
+          />
+        );
+
+        if (!isClient) {
+          return (
+            <div className="studio-workspace-host" style={{ background: "var(--bg-alt)" }} />
+          );
+        }
+
+        if (isNarrow) {
+          return (
+            <div className="studio-mobile-stack">
+              <div style={{ minHeight: "320px" }}>{canvasEl}</div>
+              <div style={{ height: "160px" }}>{timelineEl}</div>
+              <div style={{ minHeight: "280px" }}>{captionsEl}</div>
+              <div style={{ minHeight: "320px" }}>{inspectorEl}</div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="studio-workspace-host">
+            <Group
+              id="studio-vertical"
+              groupRef={verticalGroupRef}
+              orientation="vertical"
+              defaultLayout={verticalLayout.defaultLayout}
+              onLayoutChanged={verticalLayout.onLayoutChanged}
+              style={{ height: "100%", width: "100%" }}
+            >
+              <Panel
+                id="workspace"
+                defaultSize="74%"
+                minSize="52%"
+                maxSize="84%"
+                style={{ minHeight: 0, overflow: "hidden" }}
+              >
+                <Group
+                  id="studio-horizontal"
+                  groupRef={horizontalGroupRef}
+                  orientation="horizontal"
+                  defaultLayout={horizontalLayout.defaultLayout}
+                  onLayoutChanged={horizontalLayout.onLayoutChanged}
+                  style={{ height: "100%", width: "100%" }}
+                >
+                  <Panel
+                    id="captions"
+                    defaultSize="22%"
+                    minSize="210px"
+                    maxSize="40%"
+                    style={{ minWidth: 0, overflow: "hidden" }}
+                  >
+                    {captionsEl}
+                  </Panel>
+
+                  <Separator
+                    id="sep-captions-preview"
+                    className="studio-resize-handle studio-resize-handle-x"
+                    aria-label="Resize captions and preview panels"
+                  />
+
+                  <Panel
+                    id="preview"
+                    defaultSize="56%"
+                    minSize="30%"
+                    style={{ minWidth: 0, overflow: "hidden" }}
+                  >
+                    {canvasEl}
+                  </Panel>
+
+                  <Separator
+                    id="sep-preview-inspector"
+                    className="studio-resize-handle studio-resize-handle-x"
+                    aria-label="Resize preview and subtitle style panels"
+                  />
+
+                  <Panel
+                    id="inspector"
+                    defaultSize="22%"
+                    minSize="200px"
+                    maxSize="38%"
+                    style={{ minWidth: 0, overflow: "hidden" }}
+                  >
+                    {inspectorEl}
+                  </Panel>
+                </Group>
+              </Panel>
+
+              <Separator
+                id="sep-workspace-timeline"
+                className="studio-resize-handle studio-resize-handle-y"
+                aria-label="Resize workspace and timeline panels"
+              />
+
+              <Panel
+                id="timeline"
+                defaultSize="26%"
+                minSize="136px"
+                maxSize="48%"
+                style={{ minHeight: 0, overflow: "hidden" }}
+              >
+                {timelineEl}
+              </Panel>
+            </Group>
+          </div>
+        );
+      })()}
     </div>
   );
 }

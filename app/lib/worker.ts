@@ -291,7 +291,11 @@ async function runReplicateFastWhisper(
         "replicate-whisper"
       );
 
-      const result = transformFallbackModelOutput(output as Record<string, unknown>, options.language);
+      const result = transformFallbackModelOutput(
+        output as Record<string, unknown>,
+        options.language,
+        effectiveTsMode
+      );
       return {
         success: true,
         resultJson: JSON.stringify(result, null, 2),
@@ -938,9 +942,10 @@ export function groupWordsToSegments(
 }
 
 /** Transform incredibly-fast-whisper chunk output to our internal format. */
-function transformFallbackModelOutput(
+export function transformFallbackModelOutput(
   output: Record<string, unknown>,
-  languageHint?: string
+  languageHint?: string,
+  timestampMode?: "chunk" | "word"
 ): {
   segments: Array<{
     start: number; end: number; text: string;
@@ -963,11 +968,7 @@ function transformFallbackModelOutput(
     ? String(output.detected_language)
     : languageHint;
 
-  const segments: Array<{
-    start: number; end: number; text: string;
-    words: Array<{ start: number; end: number; word: string }>;
-  }> = [];
-
+  const parsedChunks: Array<{ start: number; end: number; text: string }> = [];
   for (const chunk of rawChunks) {
     const ts = chunk.timestamp as [number, number | null] | undefined;
     if (!ts || !Array.isArray(ts)) continue;
@@ -975,10 +976,38 @@ function transformFallbackModelOutput(
     const text = String(chunk.text || "").trim();
     if (!text) continue;
     const rawEnd = ts[1] != null ? Number(ts[1]) : start + Math.max(0.5, [...text].length * 0.08);
-    const end = rawEnd > start ? rawEnd : start + Math.max(0.5, [...text].length * 0.08);
+    const end = rawEnd > start ? rawEnd : start + Math.max(0.2, [...text].length * 0.08);
+    parsedChunks.push({ start, end, text });
+  }
 
-    const words = tokenizeSegmentWords(text, start, end, detectedLang);
-    segments.push({ start, end, text, words });
+  // Detect word-level chunks (from timestamp="word") and group them into readable phrase segments
+  // while preserving 100% exact native word timestamps in `segment.words` for karaoke highlighting.
+  const singleWordCount = parsedChunks.filter((c) => !/\s/.test(c.text)).length;
+  const isWordLevel =
+    timestampMode === "word" ||
+    (parsedChunks.length > 3 && singleWordCount / parsedChunks.length >= 0.7);
+
+  if (isWordLevel) {
+    const wordTokens = parsedChunks.map((c) => ({
+      word: c.text,
+      start: c.start,
+      end: c.end,
+    }));
+    const grouped = groupWordsToSegments(wordTokens, detectedLang);
+    return {
+      segments: grouped,
+      language: output.detected_language ? String(output.detected_language) : undefined,
+    };
+  }
+
+  const segments: Array<{
+    start: number; end: number; text: string;
+    words: Array<{ start: number; end: number; word: string }>;
+  }> = [];
+
+  for (const chunk of parsedChunks) {
+    const words = tokenizeSegmentWords(chunk.text, chunk.start, chunk.end, detectedLang);
+    segments.push({ start: chunk.start, end: chunk.end, text: chunk.text, words });
   }
 
   return {

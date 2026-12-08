@@ -5,18 +5,21 @@ import {
   STYLE_PRESETS,
   type CaptionPosition,
   type CaptionStyle,
+  type DisplayMode,
   type HighlightMode,
 } from "../types";
-import { SlidersIcon } from "@/app/components/Icons";
+import { ScissorsIcon, SlidersIcon } from "@/app/components/Icons";
 
 interface StyleInspectorPanelProps {
   style: CaptionStyle;
   assMode: "pause" | "word" | "smart";
   orient: "portrait" | "landscape";
   isThai: boolean;
+  hasCaptions?: boolean;
   onChangeStyle: (patch: Partial<CaptionStyle>) => void;
   onAssModeChange: (m: "pause" | "word" | "smart") => void;
   onOrientChange: (o: "portrait" | "landscape") => void;
+  onConvertTimelineToOneWord?: () => void;
 }
 
 export function StyleInspectorPanel({
@@ -24,9 +27,11 @@ export function StyleInspectorPanel({
   assMode,
   orient,
   isThai,
+  hasCaptions = false,
   onChangeStyle,
   onAssModeChange,
   onOrientChange,
+  onConvertTimelineToOneWord,
 }: StyleInspectorPanelProps) {
   return (
     <div
@@ -37,7 +42,6 @@ export function StyleInspectorPanel({
         minHeight: 0,
         overflowY: "auto",
         background: "var(--surface)",
-        borderLeft: "1px solid var(--border)",
         padding: "10px 12px",
         gap: "12px",
       }}
@@ -45,6 +49,49 @@ export function StyleInspectorPanel({
       <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)", borderBottom: "1px solid var(--border)", paddingBottom: "6px" }}>
         <SlidersIcon size={14} style={{ color: "var(--accent-light)" }} />
         <span>{isThai ? "สไตล์ซับไทเทิล" : "Subtitle Style"}</span>
+      </div>
+
+      {/* Caption Display Mode: Phrase vs One Word */}
+      <div>
+        <span className="studio-label">{isThai ? "โหมดแสดงซับ" : "Caption Mode"}</span>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px" }}>
+          {([
+            { id: "phrase", en: "Phrase", th: "ประโยค" },
+            { id: "one-word", en: "One Word", th: "ทีละ 1 คำ" },
+          ] as Array<{ id: DisplayMode; en: string; th: string }>).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`studio-chip ${style.displayMode === m.id ? "active" : ""}`}
+              onClick={() => onChangeStyle({ displayMode: m.id })}
+              style={{ padding: "6px 7px", textAlign: "center" }}
+            >
+              {isThai ? m.th : m.en}
+            </button>
+          ))}
+        </div>
+        {style.displayMode === "one-word" && hasCaptions && onConvertTimelineToOneWord && (
+          <button
+            type="button"
+            className="studio-btn"
+            onClick={onConvertTimelineToOneWord}
+            style={{
+              marginTop: "6px",
+              width: "100%",
+              justifyContent: "center",
+              fontSize: "0.72rem",
+              padding: "5px 8px",
+            }}
+            title={
+              isThai
+                ? "แตกบล็อกคำบรรยายในไทม์ไลน์ออกเป็นทีละ 1 คำ (กด Ctrl+Z ย้อนกลับได้)"
+                : "Split timeline caption blocks into individual 1-word items (Ctrl+Z to undo)"
+            }
+          >
+            <ScissorsIcon size={12} />
+            <span>{isThai ? "แตกไทม์ไลน์เป็นทีละคำ" : "Split Timeline to 1-Word"}</span>
+          </button>
+        )}
       </div>
 
       {/* Presets */}

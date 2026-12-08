@@ -52,7 +52,7 @@ export function CaptionListPanel({
     : captions;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: "#0b0e17", borderRight: "1px solid rgba(255,255,255,0.07)" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, background: "var(--surface)" }}>
       {/* Header Controls */}
       <div style={{ padding: "8px 10px", borderBottom: "1px solid rgba(255,255,255,0.06)", display: "flex", flexDirection: "column", gap: "6px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>

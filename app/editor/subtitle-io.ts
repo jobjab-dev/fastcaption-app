@@ -7,6 +7,7 @@ import {
 } from "@/app/lib/ffmpeg-convert";
 import type { AsrModelId } from "@/app/lib/asr-models";
 import type { CaptionItem, CaptionStyle, CaptionWord, JobSummary } from "./types";
+import { resolveCaptionWords } from "./video-export";
 
 function makeCapId(idx?: number): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -183,6 +184,33 @@ export function toWhisperJson(caps: CaptionItem[]): string {
     null,
     2
   );
+}
+
+/** Expand phrase captions into individual 1-word caption items preserving word timestamps. */
+export function expandCaptionsToOneWord(caps: CaptionItem[]): CaptionItem[] {
+  const out: CaptionItem[] = [];
+  let idx = 0;
+  for (const cap of caps) {
+    const words = resolveCaptionWords(cap);
+    if (!words.length) continue;
+    for (const w of words) {
+      const text = w.word.trim();
+      if (!text) continue;
+      const start = Math.max(0, Math.round(w.start * 1000) / 1000);
+      const end = Math.max(
+        Math.round((start + 0.05) * 1000) / 1000,
+        Math.round(w.end * 1000) / 1000
+      );
+      out.push({
+        id: makeCapId(idx++),
+        start,
+        end,
+        text,
+        words: [{ word: text, start, end }],
+      });
+    }
+  }
+  return out;
 }
 
 /** Secure upload -> transcribe -> load captions from completed job. */
