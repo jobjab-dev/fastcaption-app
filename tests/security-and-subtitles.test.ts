@@ -254,3 +254,21 @@ test("resolveDisplayLines and expandCaptionsToOneWord support One Word mode clea
   assert.equal(expanded[1].start, 0.3);
   assert.equal(expanded[1].end, 0.56);
 });
+
+test("transformFallbackModelOutput splits long Thai chunks into short readable captions", () => {
+  const longThai =
+    "ผู้หญิงคนนี้ต้องเป็นของเขาเช่นกัน เสียงซุบซิบดังไปทั่ววัด และคืนนั้นเอง พิมพิลาไลยเขาไม่ได้มาเพียงเพื่อรับบาตร แต่ใช้โอกาสนี้กระซิบไหว้วานนางสายทองพี่เลี้ยงคนสนิทของนางพิมให้ช่วยเป็นแม่สื่อนำความในใจไปบอกกล่าว";
+  const out = transformFallbackModelOutput(
+    { chunks: [{ timestamp: [257.7, 295.0], text: longThai }] },
+    "th",
+    "chunk"
+  );
+
+  assert.ok(out.segments.length >= 6, `expected >= 6 short segments, got ${out.segments.length}`);
+  for (const seg of out.segments) {
+    assert.ok([...seg.text].length <= 42, `segment too long: ${seg.text}`);
+    assert.ok(seg.end - seg.start <= 6.5, `segment duration too long: ${seg.end - seg.start}s`);
+  }
+  const rejoined = out.segments.map((s) => s.text).join("").replace(/\s+/g, "");
+  assert.equal(rejoined, longThai.replace(/\s+/g, ""));
+});

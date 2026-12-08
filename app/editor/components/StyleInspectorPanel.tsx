@@ -92,6 +92,13 @@ export function StyleInspectorPanel({
             <span>{isThai ? "แตกไทม์ไลน์เป็นทีละคำ" : "Split Timeline to 1-Word"}</span>
           </button>
         )}
+        {style.displayMode === "one-word" && (
+          <p style={{ margin: "5px 0 0", fontSize: "0.66rem", color: "var(--text-muted)", lineHeight: 1.4 }}>
+            {isThai
+              ? "แนะนำ ElevenLabs Scribe v2 หรือ Whisper V3 Turbo เพื่อเวลาตรงคำระดับมิลลิวินาที"
+              : "Tip: Use ElevenLabs Scribe v2 or Whisper V3 Turbo for millisecond word sync."}
+          </p>
+        )}
       </div>
 
       {/* Presets */}

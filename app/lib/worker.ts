@@ -256,7 +256,13 @@ function normalizeSegmentArray(
           }))
         : tokenizeSegmentWords(text, start, end, languageHint);
 
-    segments.push({ start, end, text, words });
+    const hasNoSpaceScript = isNoSpaceScriptToken(text);
+    const maxLen = hasNoSpaceScript ? 34 : 42;
+    if (words.length > 1 && ([...text].length > maxLen || end - start > 5.0)) {
+      segments.push(...groupWordsToSegments(words, languageHint));
+    } else {
+      segments.push({ start, end, text, words });
+    }
   }
 
   return segments;
@@ -887,12 +893,14 @@ export function groupWordsToSegments(
 }> {
   if (!words.length) return [];
 
-  const isNonSpaced = Boolean(
-    language && ["th", "zh", "ja", "ko", "lo", "km", "my"].includes(language.toLowerCase())
-  );
-  const maxWordsPerSeg = isNonSpaced ? 14 : 10;
-  const maxCharsPerSeg = 42;
-  const pauseSplitSec = 0.7;
+  const isNonSpaced =
+    Boolean(
+      language && ["th", "zh", "ja", "ko", "lo", "km", "my"].includes(language.toLowerCase())
+    ) || words.some((w) => isNoSpaceScriptToken(w.word));
+  const maxWordsPerSeg = isNonSpaced ? 10 : 8;
+  const maxCharsPerSeg = isNonSpaced ? 34 : 38;
+  const maxSegDurationSec = 4.5;
+  const pauseSplitSec = 0.65;
 
   const segments: Array<{
     start: number;
@@ -920,12 +928,18 @@ export function groupWordsToSegments(
     const w = words[i];
     if (!w.word.trim()) continue;
     const prev = current[current.length - 1];
-    if (prev && w.start - prev.end >= pauseSplitSec) {
+    const wordChars = [...w.word].length + (isNonSpaced ? 0 : 1);
+    if (
+      prev &&
+      (w.start - prev.end >= pauseSplitSec ||
+        w.end - current[0].start > maxSegDurationSec ||
+        (current.length > 0 && charCount + wordChars > maxCharsPerSeg))
+    ) {
       flush();
     }
 
     current.push(w);
-    charCount += [...w.word].length + (isNonSpaced ? 0 : 1);
+    charCount += wordChars;
 
     const endsSentence = /[.!?。！？]$/.test(w.word.trim());
     if (
@@ -1007,7 +1021,13 @@ export function transformFallbackModelOutput(
 
   for (const chunk of parsedChunks) {
     const words = tokenizeSegmentWords(chunk.text, chunk.start, chunk.end, detectedLang);
-    segments.push({ start: chunk.start, end: chunk.end, text: chunk.text, words });
+    const hasNoSpace = isNoSpaceScriptToken(chunk.text);
+    const maxLen = hasNoSpace ? 34 : 42;
+    if (words.length > 1 && ([...chunk.text].length > maxLen || chunk.end - chunk.start > 5.0)) {
+      segments.push(...groupWordsToSegments(words, detectedLang));
+    } else {
+      segments.push({ start: chunk.start, end: chunk.end, text: chunk.text, words });
+    }
   }
 
   return {

@@ -146,9 +146,14 @@ function StudioInner() {
   const [trim, setTrim] = useState<TrimRange>({ start: 0, end: 0 });
   const [zoom, setZoom] = useState(1);
 
-  const [captions, setCaptions] = useState<CaptionItem[]>([]);
-  const [history, setHistory] = useState<CaptionItem[][]>([]);
-  const [redoStack, setRedoStack] = useState<CaptionItem[][]>([]);
+  const [capState, setCapState] = useState<{
+    past: CaptionItem[][];
+    present: CaptionItem[];
+    future: CaptionItem[][];
+  }>({ past: [], present: [], future: [] });
+  const captions = capState.present;
+  const canUndo = capState.past.length > 0;
+  const canRedo = capState.future.length > 0;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [style, setStyle] = useState<CaptionStyle>(DEFAULT_STYLE);
   const [lang, setLang] = useState("th");
@@ -170,37 +175,44 @@ function StudioInner() {
   const [exportOpen, setExportOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  const commitCaptions = useCallback((next: CaptionItem[], pushHistory = true) => {
-    setCaptions((prev) => {
-      if (pushHistory) {
-        setHistory((h) => [...h.slice(-(MAX_HISTORY - 1)), prev]);
-        setRedoStack([]);
-      }
-      return next;
-    });
-  }, []);
+  const commitCaptions = useCallback(
+    (next: CaptionItem[], pushHistory = true, snapshotBeforeDrag?: CaptionItem[]) => {
+      setCapState((s) => {
+        if (!pushHistory) {
+          return { ...s, present: next };
+        }
+        const prevSnapshot = snapshotBeforeDrag ?? s.present;
+        return {
+          past: [...s.past.slice(-(MAX_HISTORY - 1)), prevSnapshot],
+          present: next,
+          future: [],
+        };
+      });
+    },
+    []
+  );
 
   const undo = useCallback(() => {
-    setHistory((h) => {
-      if (!h.length) return h;
-      const previous = h[h.length - 1];
-      setCaptions((curr) => {
-        setRedoStack((r) => [...r, curr]);
-        return previous;
-      });
-      return h.slice(0, -1);
+    setCapState((s) => {
+      if (s.past.length === 0) return s;
+      const previous = s.past[s.past.length - 1];
+      return {
+        past: s.past.slice(0, -1),
+        present: previous,
+        future: [...s.future.slice(-(MAX_HISTORY - 1)), s.present],
+      };
     });
   }, []);
 
   const redo = useCallback(() => {
-    setRedoStack((r) => {
-      if (!r.length) return r;
-      const next = r[r.length - 1];
-      setCaptions((curr) => {
-        setHistory((h) => [...h, curr]);
-        return next;
-      });
-      return r.slice(0, -1);
+    setCapState((s) => {
+      if (s.future.length === 0) return s;
+      const next = s.future[s.future.length - 1];
+      return {
+        past: [...s.past.slice(-(MAX_HISTORY - 1)), s.present],
+        present: next,
+        future: s.future.slice(0, -1),
+      };
     });
   }, []);
 
@@ -222,7 +234,7 @@ function StudioInner() {
       setStatus(isThai ? "กำลังโหลดงาน..." : "Loading job...");
       loadJobCaptions(initialJobId)
         .then((res) => {
-          setCaptions(res.captions);
+          setCapState({ past: [], present: res.captions, future: [] });
           setLang(res.language || "th");
           setActiveJobId(initialJobId);
           setStatus(`✓ ${res.fileName} (${res.captions.length})`);
@@ -243,7 +255,7 @@ function StudioInner() {
           lang?: string;
         };
         if (Array.isArray(parsed.captions) && parsed.captions.length > 0) {
-          setCaptions(parsed.captions);
+          setCapState({ past: [], present: parsed.captions, future: [] });
         }
         if (parsed.style) {
           setStyle((prev) => ({ ...prev, ...parsed.style }));
@@ -525,13 +537,16 @@ function StudioInner() {
       const tag = (e.target as HTMLElement)?.tagName;
       const editingText = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      const isUndoKey = (e.ctrlKey || e.metaKey) && (e.code === "KeyZ" || e.key.toLowerCase() === "z");
+      const isRedoKey = (e.ctrlKey || e.metaKey) && (e.code === "KeyY" || e.key.toLowerCase() === "y");
+
+      if (isUndoKey) {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+      if (isRedoKey) {
         e.preventDefault();
         redo();
         return;
@@ -547,7 +562,7 @@ function StudioInner() {
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         seekTo(currentTime + (e.shiftKey ? 1 : 0.1));
-      } else if (e.key.toLowerCase() === "s" && selectedId) {
+      } else if ((e.code === "KeyS" || e.key.toLowerCase() === "s") && selectedId) {
         e.preventDefault();
         handleSplitCaption(selectedId);
       } else if ((e.key === "Delete" || e.key === "Backspace") && selectedId) {
@@ -993,7 +1008,7 @@ function StudioInner() {
           <button
             type="button"
             className="studio-btn"
-            disabled={!history.length}
+            disabled={!canUndo}
             onClick={undo}
             title="Undo (Ctrl+Z)"
             aria-label="Undo"
@@ -1003,7 +1018,7 @@ function StudioInner() {
           <button
             type="button"
             className="studio-btn"
-            disabled={!redoStack.length}
+            disabled={!canRedo}
             onClick={redo}
             title="Redo (Ctrl+Y)"
             aria-label="Redo"
@@ -1291,7 +1306,13 @@ function StudioInner() {
                 setAssMode((prev) => (prev === "word" ? "pause" : prev));
               }
             }}
-            onAssModeChange={setAssMode}
+            onAssModeChange={(m) => {
+              setAssMode(m);
+              setStyle((prev) => ({
+                ...prev,
+                displayMode: m === "word" ? "one-word" : "phrase",
+              }));
+            }}
             onOrientChange={(o) => {
               setOrient(o);
               setStyle((prev) => ({ ...prev, maxCharsPerLine: o === "portrait" ? 16 : 28 }));

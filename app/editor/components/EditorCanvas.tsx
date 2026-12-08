@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { resolveDisplayLines } from "../video-export";
 import { formatTimecode } from "../subtitle-io";
 import type { CaptionItem, CaptionStyle, TrimRange } from "../types";
@@ -26,6 +26,10 @@ interface EditorCanvasProps {
   onStep: (deltaSec: number) => void;
   onDropVideo: (file: File) => void;
   onPickVideo: () => void;
+}
+
+function isNonSpaceToken(s: string): boolean {
+  return /[\u0E00-\u0E7F\u0E80-\u0EFF\u1780-\u17FF\u1000-\u109F\u3040-\u30FF\u4E00-\u9FFF]/.test(s);
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -58,9 +62,24 @@ export function EditorCanvas({
   onDropVideo,
   onPickVideo,
 }: EditorCanvasProps) {
+  const stageFrameRef = useRef<HTMLDivElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [stageHeight, setStageHeight] = useState(520);
   const [naturalMeta, setNaturalMeta] = useState<{ url: string; ratio: number } | null>(null);
   const naturalRatio = videoUrl && naturalMeta?.url === videoUrl ? naturalMeta.ratio : null;
+
+  useEffect(() => {
+    const el = stageFrameRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const h = Math.round(entries[0]?.contentRect?.height || 0);
+      if (h > 60) {
+        setStageHeight((prev) => (Math.abs(prev - h) < 2 ? prev : h));
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [videoUrl, aspect]);
 
   const lines = activeCaption
     ? resolveDisplayLines(activeCaption, currentTime, style)
@@ -77,7 +96,7 @@ export function EditorCanvas({
             : { aspectRatio: String(naturalRatio), width: "100%", maxWidth: "100%", height: "auto" }
           : { width: "100%", height: "100%" };
 
-  const previewFontPx = Math.max(14, Math.round(style.fontSize * 0.36));
+  const previewFontPx = Math.max(12, Math.round(style.fontSize * (stageHeight / 1080) * 0.85));
   const outlineShadow =
     style.outlineWidth > 0
       ? `-${style.outlineWidth}px -${style.outlineWidth}px 0 ${style.outlineColor}, ${style.outlineWidth}px -${style.outlineWidth}px 0 ${style.outlineColor}, -${style.outlineWidth}px ${style.outlineWidth}px 0 ${style.outlineColor}, ${style.outlineWidth}px ${style.outlineWidth}px 0 ${style.outlineColor}${style.shadowDepth > 0 ? `, 0 ${style.shadowDepth * 2}px ${style.shadowDepth * 3}px rgba(0,0,0,0.85)` : ""}`
@@ -168,6 +187,7 @@ export function EditorCanvas({
         >
         {videoUrl ? (
           <div
+            ref={stageFrameRef}
             style={{
               ...stageAspectStyle,
               maxHeight: "100%",
@@ -241,12 +261,15 @@ export function EditorCanvas({
                         display: "flex",
                         flexWrap: "wrap",
                         justifyContent: "center",
-                        gap: "0.22em",
                         maxWidth: "100%",
                         overflowWrap: "anywhere",
                       }}
                     >
                       {line.map((w, wi) => {
+                        const prevWord = wi > 0 ? line[wi - 1] : null;
+                        const needsSpaceBefore =
+                          Boolean(prevWord) &&
+                          !(isNonSpaceToken(prevWord!.word) && isNonSpaceToken(w.word));
                         const isOneWord = style.displayMode === "one-word";
                         const isCurr =
                           isOneWord || (currentTime >= w.start && currentTime <= w.end);
@@ -269,6 +292,7 @@ export function EditorCanvas({
                               color: wordColor,
                               background: boxBg,
                               padding: boxBg !== "transparent" ? "0 5px" : undefined,
+                              marginLeft: needsSpaceBefore ? "0.24em" : undefined,
                               borderRadius: "5px",
                               textShadow: outlineShadow,
                             }}

@@ -20,7 +20,11 @@ interface EditorTimelineProps {
   onZoomChange: (z: number) => void;
   onSeek: (timeSec: number) => void;
   onSelectCaption: (id: string) => void;
-  onUpdateCaptions: (next: CaptionItem[], commitHistory?: boolean) => void;
+  onUpdateCaptions: (
+    next: CaptionItem[],
+    commitHistory?: boolean,
+    snapshotBeforeDrag?: CaptionItem[]
+  ) => void;
   onUpdateTrim: (next: TrimRange) => void;
   onAddCaptionAt: (timeSec: number) => void;
   onSplitAtPlayhead: () => void;
@@ -39,6 +43,7 @@ type DragState =
       origStart: number;
       origEnd: number;
       origWords?: CaptionItem["words"];
+      preDragCaptions: CaptionItem[];
       moved: boolean;
     };
 
@@ -320,7 +325,11 @@ export function EditorTimeline({
     const onUp = () => {
       if (drag.kind === "cap") {
         if (didMutateCaption) {
-          latestRef.current.onUpdateCaptions(latestRef.current.captions, true);
+          latestRef.current.onUpdateCaptions(
+            latestRef.current.captions,
+            true,
+            drag.preDragCaptions
+          );
         } else {
           // Plain click on caption block -> seek cleanly to its start
           latestRef.current.onSeek(drag.origStart);
@@ -904,6 +913,7 @@ export function EditorTimeline({
                           origStart: c.start,
                           origEnd: c.end,
                           origWords: c.words,
+                          preDragCaptions: captions,
                           moved: false,
                         });
                       }}
@@ -946,6 +956,7 @@ export function EditorTimeline({
                             origStart: c.start,
                             origEnd: c.end,
                             origWords: c.words,
+                            preDragCaptions: captions,
                             moved: true,
                           });
                         }}
@@ -984,6 +995,7 @@ export function EditorTimeline({
                             origStart: c.start,
                             origEnd: c.end,
                             origWords: c.words,
+                            preDragCaptions: captions,
                             moved: true,
                           });
                         }}
