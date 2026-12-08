@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale } from "@/app/components/LocaleProvider";
 import { ASR_MODELS, type AsrModelId, type PublicAsrModel } from "@/app/lib/asr-models";
+import { extractWaveformPeaks } from "@/app/lib/ffmpeg-convert";
 import {
   DEFAULT_STYLE,
   EDITOR_LANGS,
@@ -64,10 +65,13 @@ function StudioInner() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const subInputRef = useRef<HTMLInputElement>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
   const exportAbortRef = useRef<AbortController | null>(null);
+  const waveformReqRef = useRef(0);
 
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [waveformPeaks, setWaveformPeaks] = useState<number[] | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -208,13 +212,40 @@ function StudioInner() {
     };
   }, [videoUrl]);
 
-  // Attach video element listeners
+  const trimRef = useRef(trim);
+  const exportingRef = useRef(exporting);
+  useEffect(() => {
+    trimRef.current = trim;
+    exportingRef.current = exporting;
+  });
+
+  // Close export menu on outside click or Escape
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExportOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [exportOpen]);
+
+  // Attach video element listeners (stable across trim drags via refs)
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
     const onTime = () => {
       setCurrentTime(v.currentTime);
-      if (trim.end > 0 && v.currentTime >= trim.end && !v.paused && !exporting) {
+      const curTrimEnd = trimRef.current.end;
+      if (curTrimEnd > 0 && v.currentTime >= curTrimEnd && !v.paused && !exportingRef.current) {
         v.pause();
       }
     };
@@ -236,15 +267,47 @@ function StudioInner() {
       v.removeEventListener("play", onPlay);
       v.removeEventListener("pause", onPause);
     };
-  }, [videoUrl, trim.end, exporting]);
+  }, [videoUrl]);
+
+  // 60fps smooth playhead & karaoke highlight loop while playing
+  useEffect(() => {
+    if (!playing) return;
+    let rafId = 0;
+    const tick = () => {
+      const v = videoRef.current;
+      if (!v) return;
+      setCurrentTime(v.currentTime);
+      const curTrimEnd = trimRef.current.end;
+      if (curTrimEnd > 0 && v.currentTime >= curTrimEnd && !v.paused && !exportingRef.current) {
+        v.pause();
+        return;
+      }
+      if (!v.paused && !v.ended) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [playing]);
 
   const loadVideoFile = useCallback((f: File) => {
     setErrorMsg(null);
     setVideoFile(f);
+    setCurrentTime(0);
+    setWaveformPeaks(null);
     setVideoUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
       return URL.createObjectURL(f);
     });
+
+    const reqId = ++waveformReqRef.current;
+    extractWaveformPeaks(f, 240)
+      .then((peaks) => {
+        if (waveformReqRef.current === reqId) {
+          setWaveformPeaks(peaks);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const seekTo = useCallback((sec: number) => {
@@ -366,17 +429,38 @@ function StudioInner() {
     commitCaptions,
   ]);
 
+  const handleAddCaptionAt = useCallback(
+    (timeSec: number) => {
+      const start = Math.max(0, Math.round(timeSec * 1000) / 1000);
+      const maxEnd = duration > 0 ? Math.min(duration, start + 2) : start + 2;
+      const end = Math.max(start + 0.5, Math.round(maxEnd * 1000) / 1000);
+      const newCap: CaptionItem = {
+        id: makeId(),
+        start,
+        end,
+        text: isThai ? "ข้อความใหม่" : "New caption",
+      };
+      const next = [...captions, newCap].sort((a, b) => a.start - b.start);
+      commitCaptions(next);
+      setSelectedId(newCap.id);
+    },
+    [captions, commitCaptions, duration, isThai]
+  );
+
+  const handleSplitAtPlayhead = useCallback(() => {
+    const targetId = activeId || selectedId;
+    if (targetId) {
+      handleSplitCaption(targetId);
+    }
+  }, [activeId, selectedId, handleSplitCaption]);
+
   const handleTranscribe = async () => {
     if (!videoFile) return;
     setBusy(true);
     setErrorMsg(null);
     setStatus(isThai ? "กำลังเตรียมไฟล์..." : "Preparing...");
     try {
-      const ext = videoFile.name.split(".").pop() || "mp4";
-      const safeFile = new File([videoFile], `video_${Date.now()}.${ext}`, {
-        type: videoFile.type,
-      });
-      const res = await transcribeVideoSecure(safeFile, lang, setStatus, {
+      const res = await transcribeVideoSecure(videoFile, lang, setStatus, {
         model: selectedModel,
         aiProofread,
         durationSec: duration,
@@ -514,10 +598,35 @@ function StudioInner() {
     }
   };
 
+  const handleDropAnyFile = useCallback(
+    (f: File) => {
+      const ext = f.name.split(".").pop()?.toLowerCase() || "";
+      if (["srt", "vtt", "ass", "ssa", "json"].includes(ext)) {
+        void handleImportSubtitles(f);
+      } else {
+        loadVideoFile(f);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loadVideoFile]
+  );
+
   return (
     <div
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+        }
+      }}
+      onDrop={(e) => {
+        const f = e.dataTransfer.files?.[0];
+        if (!f) return;
+        e.preventDefault();
+        handleDropAnyFile(f);
+      }}
       style={{
-        height: "calc(100vh - 56px)",
+        height: "calc(100dvh - 56px)",
+        minHeight: "560px",
         background: "var(--bg-alt)",
         color: "var(--text-primary)",
         display: "flex",
@@ -543,7 +652,7 @@ function StudioInner() {
         .studio-icon-btn.danger:hover { border-color: var(--error); color: var(--error); }
         .studio-label { display: block; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
         .studio-val { font-size: 0.7rem; color: var(--text-secondary); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-        .studio-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr 260px; }
+        .studio-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 260px; grid-template-rows: minmax(0, 1fr); }
         @media (max-width: 1024px) {
           .studio-grid { grid-template-columns: 1fr; overflow-y: auto; }
         }
@@ -553,7 +662,7 @@ function StudioInner() {
       <input
         ref={videoInputRef}
         type="file"
-        accept="video/*,.mp4,.mkv,.mov,.webm"
+        accept="video/*,audio/*,.mp4,.mkv,.mov,.webm,.mp3,.wav,.m4a"
         style={{ display: "none" }}
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -684,7 +793,15 @@ function StudioInner() {
             onClick={handleTranscribe}
           >
             {busy ? <ClockIcon size={14} /> : <MicIcon size={14} />}
-            <span>{busy ? (status || "...") : (isThai ? "ถอดเสียง AI" : "AI Transcribe")}</span>
+            <span>
+              {busy
+                ? isThai
+                  ? "กำลังถอดเสียง..."
+                  : "Transcribing..."
+                : isThai
+                  ? "ถอดเสียง AI"
+                  : "AI Transcribe"}
+            </span>
           </button>
         </div>
 
@@ -732,7 +849,7 @@ function StudioInner() {
               <span>{isThai ? "ยกเลิก Export" : "Cancel Export"} ({status})</span>
             </button>
           ) : (
-            <div style={{ position: "relative" }}>
+            <div ref={exportMenuRef} style={{ position: "relative" }}>
               <button
                 type="button"
                 className="studio-btn primary"
@@ -811,30 +928,47 @@ function StudioInner() {
         </div>
       </div>
 
-      {/* Status / Error banner */}
-      {(errorMsg || (status && !busy && !exporting)) && (
+      {/* Status / Progress / Error banner */}
+      {(errorMsg || status) && (
         <div
           style={{
-            padding: "5px 12px",
+            flexShrink: 0,
+            padding: "6px 12px",
             fontSize: "0.75rem",
-            background: errorMsg ? "rgba(248,113,113,0.12)" : "rgba(52,211,153,0.08)",
-            color: errorMsg ? "#fca5a5" : "#6ee7b7",
-            borderBottom: "1px solid rgba(255,255,255,0.06)",
+            background: errorMsg
+              ? "rgba(248,113,113,0.12)"
+              : busy || exporting
+                ? "rgba(234,88,12,0.12)"
+                : "rgba(52,211,153,0.08)",
+            color: errorMsg
+              ? "#fca5a5"
+              : busy || exporting
+                ? "var(--accent-light)"
+                : "#6ee7b7",
+            borderBottom: "1px solid var(--border)",
             display: "flex",
+            alignItems: "center",
             justifyContent: "space-between",
+            gap: "10px",
           }}
         >
-          <span>{errorMsg || status}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMsg(null);
-              setStatus("");
-            }}
-            style={{ background: "none", border: "none", color: "inherit", cursor: "pointer" }}
-          >
-            ✕
-          </button>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+            {(busy || exporting) && !errorMsg && <span className="spinner" style={{ width: "12px", height: "12px" }} />}
+            <span>{errorMsg || status}</span>
+          </span>
+          {!busy && !exporting && (
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMsg(null);
+                setStatus("");
+              }}
+              aria-label="Dismiss status"
+              style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", display: "inline-flex" }}
+            >
+              <XIcon size={13} />
+            </button>
+          )}
         </div>
       )}
 
@@ -871,17 +1005,7 @@ function StudioInner() {
             setSelectedId(id);
             if (typeof sec === "number") seekTo(sec);
           }}
-          onAddAtPlayhead={() => {
-            const newCap: CaptionItem = {
-              id: makeId(),
-              start: Math.round(currentTime * 1000) / 1000,
-              end: Math.round((currentTime + 2) * 1000) / 1000,
-              text: isThai ? "ข้อความใหม่" : "New caption",
-            };
-            const next = [...captions, newCap].sort((a, b) => a.start - b.start);
-            commitCaptions(next);
-            setSelectedId(newCap.id);
-          }}
+          onAddAtPlayhead={() => handleAddCaptionAt(currentTime)}
           onUpdateText={(id, text) => {
             commitCaptions(
               captions.map((c) => (c.id === id ? { ...c, text, words: undefined } : c))
@@ -950,7 +1074,7 @@ function StudioInner() {
           }}
           onTogglePlay={togglePlay}
           onStep={(d) => seekTo(currentTime + d)}
-          onDropVideo={loadVideoFile}
+          onDropVideo={handleDropAnyFile}
           onPickVideo={() => videoInputRef.current?.click()}
         />
 
@@ -972,16 +1096,23 @@ function StudioInner() {
       <EditorTimeline
         duration={duration}
         currentTime={currentTime}
+        playing={playing}
         captions={captions}
         selectedId={selectedId}
         activeId={activeId}
         trim={trim}
         zoom={zoom}
+        fileName={videoFile?.name ?? null}
+        waveformPeaks={waveformPeaks}
+        isThai={isThai}
         onZoomChange={setZoom}
         onSeek={seekTo}
         onSelectCaption={setSelectedId}
         onUpdateCaptions={commitCaptions}
         onUpdateTrim={setTrim}
+        onAddCaptionAt={handleAddCaptionAt}
+        onSplitAtPlayhead={handleSplitAtPlayhead}
+        canSplit={Boolean(activeId || selectedId)}
       />
     </div>
   );

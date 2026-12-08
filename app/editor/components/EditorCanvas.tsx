@@ -59,6 +59,8 @@ export function EditorCanvas({
   onPickVideo,
 }: EditorCanvasProps) {
   const [dragOver, setDragOver] = useState(false);
+  const [naturalMeta, setNaturalMeta] = useState<{ url: string; ratio: number } | null>(null);
+  const naturalRatio = videoUrl && naturalMeta?.url === videoUrl ? naturalMeta.ratio : null;
 
   const lines = activeCaption
     ? wrapCaptionTokens(resolveCaptionWords(activeCaption), style.maxCharsPerLine)
@@ -69,7 +71,11 @@ export function EditorCanvas({
       ? { aspectRatio: "9 / 16", height: "100%", maxHeight: "100%", width: "auto" }
       : aspect === "landscape"
         ? { aspectRatio: "16 / 9", width: "100%", maxWidth: "100%", height: "auto" }
-        : { width: "100%", height: "100%" };
+        : naturalRatio
+          ? naturalRatio < 1
+            ? { aspectRatio: String(naturalRatio), height: "100%", maxHeight: "100%", width: "auto" }
+            : { aspectRatio: String(naturalRatio), width: "100%", maxWidth: "100%", height: "auto" }
+          : { width: "100%", height: "100%" };
 
   const previewFontPx = Math.max(14, Math.round(style.fontSize * 0.36));
   const outlineShadow =
@@ -165,6 +171,12 @@ export function EditorCanvas({
               ref={videoRef}
               src={videoUrl}
               playsInline
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                if (videoUrl && v.videoWidth > 0 && v.videoHeight > 0) {
+                  setNaturalMeta({ url: videoUrl, ratio: v.videoWidth / v.videoHeight });
+                }
+              }}
               style={{
                 width: "100%",
                 height: "100%",

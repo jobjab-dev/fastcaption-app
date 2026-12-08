@@ -34,9 +34,10 @@ export function StyleInspectorPanel({
         display: "flex",
         flexDirection: "column",
         height: "100%",
+        minHeight: 0,
         overflowY: "auto",
-        background: "#0b0e17",
-        borderLeft: "1px solid rgba(255,255,255,0.07)",
+        background: "var(--surface)",
+        borderLeft: "1px solid var(--border)",
         padding: "10px 12px",
         gap: "12px",
       }}

@@ -40,6 +40,6 @@ export const config = {
      * - public image files
      * - auth callback and external webhooks / API key endpoints
      */
-    "/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|site\\.webmanifest|google156f2901e46f7a4e\\.html|auth/callback|api/auth/callback|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|api/stripe/webhook|api/omise/webhook|api/crypto/webhook|api/v1/).*)",
+    "/((?!_next/static|_next/image|ffmpeg/|favicon.ico|robots\\.txt|sitemap\\.xml|site\\.webmanifest|google156f2901e46f7a4e\\.html|auth/callback|api/auth/callback|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|api/stripe/webhook|api/omise/webhook|api/crypto/webhook|api/v1/).*)",
   ],
 };

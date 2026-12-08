@@ -158,10 +158,17 @@ export default function TranscribePage() {
           setConvertProgress(p);
           setMessage(p.message);
         });
-      } catch {
-        setStatus("failed");
-        setMessage(t("tx.convertFailed"));
-        return;
+      } catch (convErr) {
+        const reason = convErr instanceof Error ? convErr.message : String(convErr);
+        if (file.size <= 48 * 1024 * 1024) {
+          console.warn("[transcribe] Audio extraction failed, falling back to direct upload:", reason);
+          setMessage("Uploading video directly for transcription...");
+          uploadFile = file;
+        } else {
+          setStatus("failed");
+          setMessage(`${t("tx.convertFailed")} (${reason})`);
+          return;
+        }
       }
     }
 

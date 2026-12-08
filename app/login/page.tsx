@@ -27,6 +27,7 @@ function LoginForm() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [emailSent, setEmailSent] = useState(false);
+  const devLoginEnabled = process.env.NEXT_PUBLIC_DEV_LOGIN === "true";
 
   const errorParam = searchParams.get("error");
   const redirectTo = sanitizeRedirect(searchParams.get("redirectTo"));
@@ -134,6 +135,22 @@ function LoginForm() {
       setEmailSent(true);
     }
     setLoading(null);
+  };
+
+  const handleDevLogin = async () => {
+    setError(null);
+    setLoading("dev");
+    try {
+      const res = await fetch("/api/dev/login", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Dev login failed (HTTP ${res.status})`);
+      }
+      window.location.assign(redirectTo);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Dev login failed");
+      setLoading(null);
+    }
   };
 
   return (
@@ -254,6 +271,27 @@ function LoginForm() {
               )}
             </button>
           </form>
+        )}
+
+        {devLoginEnabled && (
+          <div style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px dashed var(--border)" }}>
+            <button
+              id="login-dev-submit"
+              type="button"
+              className="btn btn-secondary"
+              style={{ width: "100%", fontSize: "0.84rem" }}
+              onClick={handleDevLogin}
+              disabled={loading !== null}
+            >
+              {loading === "dev" ? (
+                <>
+                  <span className="spinner" /> Signing in as dev...
+                </>
+              ) : (
+                "Local Dev Sign-In (dev@fastcaption.app)"
+              )}
+            </button>
+          </div>
         )}
 
         {error && (

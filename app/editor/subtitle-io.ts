@@ -208,8 +208,15 @@ export async function transcribeVideoSecure(
       fileToUpload = await convertToMp3(uploadFile, (p) => {
         onStatus(p.message);
       });
-    } catch {
-      throw new Error("Video conversion failed — try uploading an MP3/WAV audio file instead");
+    } catch (convErr) {
+      const reason = convErr instanceof Error ? convErr.message : String(convErr);
+      if (uploadFile.size <= 48 * 1024 * 1024) {
+        console.warn("[studio] Audio extraction failed, falling back to direct upload:", reason);
+        onStatus("Uploading video directly for transcription...");
+        fileToUpload = uploadFile;
+      } else {
+        throw new Error(`Video audio extraction failed: ${reason}`);
+      }
     }
   }
 
